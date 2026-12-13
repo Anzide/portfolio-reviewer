@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% import "macros/ui.html" as ui with context %}
+{% import "activity/_macros.html" as am with context %}
+{% block title %}{{ t("activity.events.title") }}{% endblock %}
+{% block content %}
+<h1>{{ t("activity.events.title") }}</h1>
+{% if latest.unreadable %}
+<div class="notice notice-warn" role="note">{{ t("activity.facts_unreadable") }}</div>
+{% elif latest.facts is not none and "events" in latest.section_errors %}
+{{ ui.section_missing("events", latest.section_errors) }}
+{% endif %}
+
+<nav class="filter-bar" aria-label="{{ t('activity.filter.label') }}">
+  {% if holding_choices %}
+  <div class="seg seg-wrap" role="group" aria-label="{{ t('activity.filter.holding') }}">
+    <a href="{{ all_holdings_url }}"{% if not filter_symbol %} aria-current="page"{% endif %}>{{ t("activity.filter.all_holdings") }}</a>
+    {% for h in holding_choices %}<a href="{{ h.url }}"{% if h.value == filter_symbol %} aria-current="page"{% endif %}>{{ h.value }}</a>{% endfor %}
+  </div>
+  {% endif %}
+  {% if type_choices %}
+  <div class="seg seg-wrap" role="group" aria-label="{{ t('activity.filter.type') }}">
+    <a href="{{ all_types_url }}"{% if not filter_type %} aria-current="page"{% endif %}>{{ t("activity.filter.all_types") }}</a>
+    {% for c in type_choices %}<a href="{{ c.url }}"{% if c.value == filter_type %} aria-current="page"{% endif %}>{{ t("activity.events.type." ~ c.value) }} <span class="seg-count num">{{ c.count }}</span></a>{% endfor %}
+  </div>
+  {% endif %}
+</nav>
+
+<section class="block" id="next-dates" aria-labelledby="next-dates-h">
+  <h2 id="next-dates-h">{{ t("activity.events.next_dates") }}</h2>
+  {% if next_dates %}
+  <div class="table-wrap">
+  <table class="data compact">
+    <thead>
+      <tr>
+        <th scope="col">{{ t("activity.events.col.holding") }}</th>
+        <th scope="col">{{ t("activity.events.col.next_earnings") }}</th>
+        <th scope="col">{{ t("activity.events.col.next_ex_dividend") }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in next_dates %}
+      <tr>
+        <th scope="row">{{ row.symbol }}{% if row.name %} <span class="muted small">{{ row.name }}</span>{% endif %}</th>
+        {% for kind in next_date_types %}
+        {% set e = row.dates[kind] %}
+        <td>
+          {% if e %}
+          <time datetime="{{ iso_date(e.date) }}">{{ date(e.date) }}</time>
+          {% if kind == "earnings" %}<span class="small">{{ t("activity.events.time_of_day." ~ (e.time_of_day|string)) }}</span>{% endif %}
+          {{ am.date_status_badge(e) }}
+          <span class="muted small">{{ (source_labels|default({})).get(e.source, e.source) }}</span>
+          {% else %}<span class="muted">{{ MISSING }}</span>{% endif %}
+        </td>
+        {% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">{{ t("activity.events.no_holdings") }}</p>
+  {% endif %}
+</section>
+
+<section class="block" aria-labelledby="upcoming-h">
+  <div class="section-head">
+    <h2 id="upcoming-h">{{ t("activity.events.upcoming", count=ahead_days) }}</h2>
+    {% if market_all or hidden_market %}
+    <span class="market-toggle">
+      <a class="btn btn-small" href="{{ market_toggle_url }}">{{ t("activity.events.market_hide") if market_all else t("activity.events.market_show", count=hidden_market) }}</a>
+      {{ ui.hint(t("activity.events.market_hint")) }}
+    </span>
+    {% endif %}
+  </div>
+  <p class="muted small">
+    {{ t("activity.events.window", start=date(today), end=date(window_end)) }}
+    {% if snapshot_as_of %} · {{ t("activity.events.weights_as_of", date=date(snapshot_as_of)) }}{% if snapshot_age %} {{ ui.flag_badge("stale") }} {{ t("activity.events.stale", days=snapshot_age) }}{% endif %}{% endif %}
+  </p>
+  {% if calendar %}
+  {% for day, rows in calendar %}
+  <h3><time datetime="{{ iso_date(day) }}">{{ date(day) }}</time>{% if day == today %} {{ ui.state_badge(t("activity.events.today"), "accent") }}{% endif %}</h3>
+  {{ am.event_table(rows) }}
+  {% endfor %}
+  {% elif filtered %}
+  <p class="muted">{{ t("activity.events.none_filtered") }} <a href="/events">{{ t("activity.filter.clear") }}</a></p>
+  {% else %}
+  <p class="muted">{{ t("activity.events.none_upcoming", count=ahead_days) }}</p>
+  {% endif %}
+</section>
+
+<section class="block" aria-labelledby="recent-h">
+  <h2 id="recent-h">{{ t("activity.events.recent", count=back_days) }}</h2>
+  <p class="muted small">{{ t("activity.events.window", start=date(window_start), end=date(today)) }}</p>
+  {% if recent %}
+  {{ am.event_table(recent, dated=true) }}
+  {% elif filtered %}
+  <p class="muted">{{ t("activity.events.none_filtered") }} <a href="/events">{{ t("activity.filter.clear") }}</a></p>
+  {% else %}
+  <p class="muted">{{ t("activity.events.none_recent", count=back_days) }}</p>
+  {% endif %}
+</section>
+
+{% set needs = sources|selectattr("state", "in", ["needs_consent", "needs_key", "needs_contact"])|list|length %}
+{% set failing = sources|selectattr("state", "in", ["failing", "partial"])|list|length %}
+<details class="option" id="sources">
+  <summary>
+    {{ t("activity.events.sources") }}
+    {% if failing %}{{ ui.state_badge(t("activity.events.sources_failing", count=failing), "bad") }}{% endif %}
+    {% if needs %}{{ ui.state_badge(t("activity.events.sources_need_setting", count=needs), "warn") }}{% endif %}
+    <span class="muted small">{% if refresh is not none and refresh.finished_at %}{{ t("activity.events.last_refresh", time=datetime(refresh.finished_at)) }}{% else %}{{ t("activity.events.never_refreshed") }}{% endif %}</span>
+  </summary>
+  <div class="table-wrap">
+  <table class="data">
+    <thead>
+      <tr>
+        <th scope="col">{{ t("activity.events.col.source") }}</th>
+        <th scope="col">{{ t("activity.events.col.state") }}</th>
+        <th scope="col" class="num">{{ t("activity.events.col.new") }}</th>
+        <th scope="col">{{ t("activity.events.col.detail") }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for s in sources %}
+      <tr id="source-{{ s.name }}">
+        <td>{{ s.label }}</td>
+        <td>{% if s.state.startswith("needs_") %}<a href="/settings">{{ ui.state_badge(t("activity.events.source_state." ~ s.state), s.tone) }}</a>{% else %}{{ ui.state_badge(t("activity.events.source_state." ~ s.state), s.tone) }}{% endif %}</td>
+        <td class="num">{% if s.new_events is none %}<span class="muted">{{ MISSING }}</span>{% else %}{{ t("activity.events.new_updated", new=s.new_events, updated=s.updated_events) }}{% endif %}</td>
+        <td class="small">{{ s.detail or MISSING }}{% if s.notice %}<br><span class="muted">{{ s.notice }}</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</details>
+{% endblock %}

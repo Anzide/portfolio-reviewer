@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% import "macros/ui.html" as ui with context %}
+{% import "activity/_macros.html" as am with context %}
+{% block title %}{{ f.title }}{% endblock %}
+{% block content %}
+<p class="small"><a href="/alerts">{{ t("activity.alerts.back") }}</a></p>
+{{ am.done_notice("alerts", done) }}
+{% if newer %}
+<p class="notice" role="note"><a href="/alerts/{{ newer.id }}">{{ t("activity.alerts.newer_copy", date=date(newer.created_at)) }}</a></p>
+{% endif %}
+{% if f.tax_pro %}<p class="notice notice-warn">{{ t("common.finding.tax_hint") }}</p>{% endif %}
+
+{{ ui.finding_card(f, action_url=("/alerts/" ~ f.id ~ "/status") if can_set_status else None, open=True, next=here, unconfirmed=unconfirmed, show_evidence=False, page_title=True) }}
+
+<section class="block" aria-labelledby="evidence-check-h">
+  <h2 id="evidence-check-h">{{ t("activity.alerts.evidence_check") }}</h2>
+  {% if not facts_stored %}
+  <div class="notice notice-missing" role="note">{{ ui.flag_badge("missing") }} {{ t("activity.alerts.facts_missing") }}</div>
+  {% endif %}
+  {% if evidence %}
+  <div class="table-wrap">
+  <table class="data">
+    <thead>
+      <tr>
+        <th scope="col">{{ t("activity.alerts.ev.label") }}</th>
+        <th scope="col">{{ t("activity.alerts.ev.quoted") }}</th>
+        <th scope="col">{{ t("activity.alerts.ev.value") }}</th>
+        <th scope="col">{{ t("activity.alerts.ev.ref") }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for ev in evidence %}
+      <tr>
+        <td>{{ fact_label(ev.label) }} <span class="muted small">{{ t("activity.alerts.ev.kind." ~ ev.kind) }}</span></td>
+        <td class="num">{% if ev.quoted %}{{ fact_value(ev.ref, ev.quoted) if ev.kind == "fact" else ev.quoted }}{% else %}{{ MISSING }}{% endif %}</td>
+        <td class="num">
+          {% if ev.found is false %}{{ ui.flag_badge("unverified") }}
+          {% elif ev.found is none %}{% if ev.kind == "fact" %}{{ ui.flag_badge("not_evaluated") }}{% else %}{{ MISSING }}{% endif %}
+          {% elif ev.value %}{{ fact_value(ev.ref, ev.value) if ev.kind == "fact" else ev.value }}{% if ev.current_setting %} {{ ui.state_badge(t("activity.alerts.ev.current_setting"), "muted") }}{% endif %}
+          {% else %}<span class="muted">{{ t("activity.alerts.ev.section") }}</span>
+          {% endif %}
+        </td>
+        <td>
+          {% if ev.url %}<a href="{{ ev.url }}" rel="noopener noreferrer" target="_blank">{{ t("common.finding.open_document") }}</a>{% endif %}
+          {% if ev.unconfirmed %}{{ ui.state_badge(t("common.finding.unconfirmed_page"), "warn") }}{% endif %}
+          <code class="ev-ref">{{ ev.ref }}</code>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">{{ t("activity.alerts.no_evidence") }}</p>
+  {% endif %}
+</section>
+
+{% set v = f.verification %}
+<section class="block" aria-labelledby="outcome-h">
+  <h2 id="outcome-h">{{ t("activity.alerts.outcome_title") }}</h2>
+  {% if v %}
+  <table class="data compact key-figures">
+    <tbody>
+      <tr><th scope="row">{{ t("activity.alerts.spec.rule") }}</th>
+        <td><code>{{ v.metric|string }}({{ v.subject }}{% if v.benchmark %}, {{ v.benchmark }}{% endif %}){% if v.comparator %} {{ comparator_sign[v.comparator|string] }} {{ v.threshold }}{% endif %}{% if v.event_type %} [{{ v.event_type }}]{% endif %}</code></td></tr>
+      {% if f.confidence is not none %}<tr><th scope="row">{{ t("activity.alerts.spec.confidence") }}</th><td class="num">{{ pct(f.confidence, 0) }}</td></tr>{% endif %}
+    </tbody>
+  </table>
+  {% if outcome %}
+  <p class="outcome-line">{{ am.outcome_badge(outcome) }}
+    <span class="muted small">{{ t("activity.alerts.scored_by." ~ ("user" if outcome.scored_by == "user" else "rules")) }} · {{ datetime(outcome.scored_at) }}</span></p>
+  {% if outcome.observed_value is not none %}<p>{{ t("activity.alerts.observed") }} <span class="num">{{ num(outcome.observed_value, 4) }}</span></p>{% endif %}
+  {% if outcome.detail %}<p class="muted">{{ outcome.detail }}</p>{% endif %}
+  {% elif (v.metric|string) == "manual" %}
+  <p class="outcome-line">{{ ui.state_badge(t("activity.alerts.needs_mark"), "warn") }}</p>
+  {% else %}
+  <p class="outcome-line">{{ ui.state_badge(t("activity.alerts.pending"), "muted") }}</p>
+  {% endif %}
+  {% if manual %}
+  <form method="post" action="/alerts/{{ f.id }}/outcome" class="form">
+    {{ ui.csrf_field() }}
+    <input type="hidden" name="next" value="{{ here }}">
+    <div class="field">
+      <label for="o-result">{{ t("activity.alerts.mark_label") }}</label>
+      <select id="o-result" name="result">
+        {% for r in ("hit", "miss", "inconclusive") %}<option value="{{ r }}"{% if outcome and (outcome.result|string) == r %} selected{% endif %}>{{ t("activity.alerts.outcome." ~ r) }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="o-note">{{ t("activity.alerts.mark_note") }}</label>
+      <input id="o-note" type="text" name="note" maxlength="500" value="{{ outcome.detail if outcome else '' }}">
+    </div>
+    <button type="submit" class="btn btn-primary">{{ t("activity.alerts.mark_save") }}</button>
+  </form>
+  {% endif %}
+  {% else %}
+  <p>{{ ui.state_badge(t("activity.alerts.not_scorable"), "muted") }}</p>
+  {% endif %}
+</section>
+
+<p class="muted small">{% if run %}<a href="/runs#run-{{ run.id }}">{{ t("activity.alerts.run_link", date=datetime(run.started_at)) }}</a>{% else %}{{ t("activity.alerts.run_missing") }}{% endif %}</p>
+{% endblock %}

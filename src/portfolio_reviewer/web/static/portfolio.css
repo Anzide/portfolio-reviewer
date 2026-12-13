@@ -1,0 +1,18 @@
+/* Layout that only the portfolio pages use. Tokens and shared components are in app.css. */
+
+/* A heading with pills or a control beside it. */
+.pf-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; margin: 1.4rem 0 0.6rem; }
+.pf-head > h2, .pf-head > h3 { margin: 0; }
+.block > .pf-head:first-child, section > .pf-head:first-child { margin-top: 0; }
+.pf-head > .seg { margin-left: auto; }
+
+/* The meta line of the run bar and the note line on the Hedges tab. */
+.run-meta, .pf-note { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.45rem; }
+.pf-note { margin: 0.9rem 0 0; }
+
+/* A block's key figures directly under its heading need no extra gap. */
+.block > h2 + .stats, .block > h3 + .stats { margin-top: 0.4rem; }
+.block > .stats + .table-wrap, .block > .stats + .chart { margin-top: 1.2rem; }
+
+/* Counts in the rows that open sit just after the label. */
+details.option > summary > .badge { margin-left: 0.15rem; }

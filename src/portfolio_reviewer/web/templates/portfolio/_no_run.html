@@ -1,0 +1,4 @@
+{#- Heading and empty state of a page before any review has finished. Expects: heading. -#}
+{% import "macros/ui.html" as ui with context %}
+<h1>{{ heading }}</h1>
+{{ ui.empty_state(t("portfolio.empty.no_run")) }}

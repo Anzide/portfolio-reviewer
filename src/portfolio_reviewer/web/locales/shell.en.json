@@ -1,0 +1,536 @@
+{
+  "shell": {
+    "app_name": "Portfolio Reviewer",
+    "skip_to_content": "Skip to content",
+    "nav": {
+      "label": "Main",
+      "review": "Review",
+      "holdings": "Holdings",
+      "risk": "Risk",
+      "events": "Events",
+      "theses": "Theses",
+      "alerts": "Alerts",
+      "settings": "Settings",
+      "jobs": "Jobs",
+      "jobs_running": "Job running",
+      "language": "Language"
+    },
+    "common": {
+      "saved": "Saved.",
+      "save": "Save",
+      "clear": "Clear",
+      "secret_set": "set",
+      "secret_unset": "not set",
+      "secret_env": "set by environment variable"
+    },
+    "error": {
+      "home": "Back to start",
+      "http_400": {
+        "title": "Bad request",
+        "text": "Go back and try again."
+      },
+      "http_403": {
+        "title": "Not allowed",
+        "text": "This request is not allowed."
+      },
+      "http_404": {
+        "title": "Page not found",
+        "text": "Nothing at this address."
+      },
+      "http_405": {
+        "title": "Not allowed",
+        "text": "This address does not take this kind of request."
+      },
+      "http_413": {
+        "title": "File too large",
+        "text": "Uploads are limited to 25 MB."
+      },
+      "http_500": {
+        "title": "Something went wrong",
+        "text": "The details are in the server log. Try again."
+      },
+      "http_other": {
+        "title": "Request failed",
+        "text": "The request could not be completed."
+      },
+      "engine_unavailable": {
+        "title": "The app could not start",
+        "text": "Fix the problem below, then reload."
+      },
+      "rejected_host": {
+        "title": "Wrong address",
+        "text": "Open the app at 127.0.0.1 or localhost, on the port it started with."
+      },
+      "rejected_origin": {
+        "title": "Request from another site",
+        "text": "It came from another site and was refused."
+      },
+      "rejected_csrf": {
+        "title": "Form expired",
+        "text": "Reload the page and try again."
+      },
+      "rejected_too_large": {
+        "title": "File too large",
+        "text": "Uploads are limited to 25 MB."
+      }
+    },
+    "jobs": {
+      "title": "Jobs",
+      "setup_first": "Setup not finished.",
+      "open_setup": "Open setup",
+      "history": "Run history",
+      "last_snapshot": "Latest holdings: {date}",
+      "never": "none yet",
+      "col": {
+        "kind": "Kind",
+        "status": "Status",
+        "started": "Started",
+        "as_of": "Holdings as of",
+        "problems": "Problems"
+      },
+      "run_kind": {
+        "daily": "Daily check",
+        "weekly": "Weekly review",
+        "manual": "Review",
+        "scoring": "Alert scoring"
+      },
+      "status": {
+        "running": "Running",
+        "ok": "Done",
+        "partial": "Done with problems",
+        "failed": "Failed"
+      },
+      "stage_problems": "{count} steps had problems",
+      "stage_problems_one": "{count} step had problems",
+      "stage_error": "{stage}: {message}",
+      "no_runs": "No runs yet",
+      "no_runs_next": "Start with Sync holdings.",
+      "start": {
+        "sync": "Sync holdings",
+        "manual": "Run review",
+        "scoring": "Score past alerts"
+      },
+      "kind": {
+        "sync": "Holdings sync",
+        "daily": "Daily check",
+        "weekly": "Weekly review",
+        "manual": "Review",
+        "scoring": "Alert scoring"
+      },
+      "stage_status": {
+        "running": "running",
+        "ok": "done",
+        "skipped": "skipped",
+        "failed": "failed"
+      },
+      "summary": {
+        "running": "Running since {time}.",
+        "ok": "Finished at {time}.",
+        "partial": "Finished at {time}; some steps had problems.",
+        "failed": "Stopped at {time}."
+      },
+      "stage": {
+        "sync": "Read broker",
+        "prices": "Prices",
+        "classification": "Classification",
+        "events": "Events",
+        "analytics": "Analytics",
+        "rules": "Rule checks",
+        "agents": "Agents",
+        "scoring": "Scoring",
+        "save": "Save"
+      },
+      "sync_first": "No holdings loaded yet.",
+      "idle": "Idle"
+    },
+    "setup": {
+      "title": "Setup",
+      "todo": "To do",
+      "usable": "Holdings loaded.",
+      "broker": {
+        "title": "Broker",
+        "ready": "ready to sync",
+        "not_ready": "incomplete",
+        "last_snapshot": "Latest holdings: {date}",
+        "notes": "Not available from this source",
+        "in_use": "in use"
+      },
+      "ibkr": {
+        "title": "IBKR Flex Web Service",
+        "lockout": "IBKR paused Flex requests from this IP address until {time}.",
+        "blocked": "IBKR rejected these settings (error {code}). No more requests until you change the token or Query ID.",
+        "clear_block": "Allow one more try",
+        "error_token": "The token is letters and digits only, without spaces.",
+        "error_token_missing": "Enter the token from the IBKR portal.",
+        "access": "read-only; it cannot place or change orders",
+        "on_save": "nothing is sent to IBKR; the first sync uses these settings",
+        "rejected": "no more requests until you change the token or Query ID",
+        "steps": "Steps in the IBKR portal"
+      },
+      "csv": {
+        "title": "CSV files",
+        "format": "File format",
+        "col": {
+          "symbol": "ticker, e.g. GOOG; for cash, the currency code",
+          "asset_class": "stock, etf, option, future, bond, fund, crypto, cash or other",
+          "quantity": "negative for short; options in contracts",
+          "price": "latest price per unit; empty for cash",
+          "cost_basis_price": "average cost per unit; may be empty",
+          "currency": "currency of the price, e.g. USD",
+          "options": "options only; expiry as YYYY-MM-DD, right as call or put",
+          "fx": "base-currency units per unit; needed when not in the base currency"
+        },
+        "trades_format": "side is buy or sell, quantity is positive; optional trade_id and the option columns",
+        "positions": "Positions file",
+        "trades": "Trades file (optional)",
+        "save": "Upload",
+        "stored": "a copy in the app's data folder",
+        "not_included": "margin figures; net liquidation is positions plus cash",
+        "dated": "by the positions file's modification date"
+      },
+      "flex_file": {
+        "title": "Flex XML file",
+        "file": "Flex XML file",
+        "save": "Import",
+        "imported": "Imported the statement of {date}: {positions} positions, {trades} trades.",
+        "sent": "nothing",
+        "update": "upload a newer file",
+        "how": "How to get the file",
+        "how_text": "In the IBKR portal, run your Activity Flex Query with format XML and download the result."
+      },
+      "upload": {
+        "error_missing": "Choose a file to upload.",
+        "error_encoding": "The file must be UTF-8 text. Save it again as CSV (UTF-8) and retry.",
+        "this_file": "you uploaded"
+      },
+      "yahoo": {
+        "title": "Yahoo Finance prices",
+        "on": "allowed",
+        "off": "not allowed",
+        "without": "no risk, factor, scenario or hedge numbers, unless you add a Tiingo key in Settings",
+        "accept": "I understand; use Yahoo Finance",
+        "withdraw": "Stop using Yahoo Finance",
+        "sent": "ticker symbols only; never quantities, amounts or account details",
+        "get": "daily price history, classification, option chains, fund holdings, dividend and earnings dates",
+        "terms": "Yahoo has no official API, and its terms restrict automated access"
+      },
+      "contact": {
+        "title": "Contact email",
+        "address": "Email address",
+        "sent_to": "sec.gov and bls.gov, nowhere else",
+        "without": "no SEC filings, earnings dates from SEC filings, fund holdings from SEC N-PORT or the SPDR and VanEck files, or BLS release dates"
+      },
+      "llm": {
+        "title": "LLM backends",
+        "col": {
+          "backend": "LLM backend",
+          "state": "State",
+          "use": "In use"
+        },
+        "state": {
+          "ready": "ready",
+          "unchecked": "installed, sign-in not checked",
+          "not_installed": "not installed",
+          "not_signed_in": "not signed in",
+          "unusable": "not usable",
+          "unknown": "not checked"
+        },
+        "use": {
+          "disabled": "off in Settings",
+          "in_chain": "yes",
+          "skipped": "skipped until ready",
+          "not_in_chain": "not in the order"
+        },
+        "todo": {
+          "unchecked": "If it fails, sign in to it in a terminal.",
+          "not_installed": "Install it and sign in, or ignore it.",
+          "not_signed_in": "Sign in to it in a terminal.",
+          "unusable": "The reason is in the server log.",
+          "unknown": "Not reported. Reload the page."
+        },
+        "check_again": "Check again",
+        "ready_count": "{count} ready",
+        "none_ready": "none ready",
+        "without": "rule checks only, and code writes the summary",
+        "sent_dollars": "weights, percentages and dollar amounts; never account numbers",
+        "sent_no_dollars": "weights and percentages only; no dollar amounts, no account numbers",
+        "settings": "LLM settings"
+      },
+      "news": {
+        "title": "News headlines",
+        "on": "on",
+        "off": "off",
+        "separate": "a separate switch; turning on one does not turn on the other",
+        "stored": "headline, link, publisher and time; never the article",
+        "accept": "Turn on the headline feeds",
+        "withdraw": "Stop using the headline feeds",
+        "get": "recent headlines about your holdings from Google News and Yahoo Finance",
+        "sent": "company names or ticker symbols",
+        "terms": "both sites restrict automated access"
+      },
+      "account": {
+        "title": "Account type",
+        "from_broker": "from broker data",
+        "broker_wins": "wins when it reports the type; CSV files never do",
+        "unknown": "cash, margin and IRA checks show as not evaluated"
+      },
+      "fact": {
+        "access": "Access",
+        "on_save": "On save",
+        "rejected": "After a rejection",
+        "sent_ibkr": "Sent to IBKR",
+        "update": "To update",
+        "current": "Current file",
+        "stored": "Stored",
+        "not_included": "Not included",
+        "dated": "Dated",
+        "sent": "Sent",
+        "get": "You get",
+        "without": "Without it",
+        "terms": "Terms",
+        "yahoo_switch": "Yahoo prices",
+        "sent_to": "Sent to",
+        "broker_data": "Broker data",
+        "unknown": "While unknown",
+        "without_llm": "Without one",
+        "sent_models": "Models see",
+        "without_email": "Without it"
+      }
+    },
+    "settings": {
+      "title": "Settings",
+      "file": "Saved in {path}",
+      "env_note": "From environment variables, not saved in the file: {paths}",
+      "has_errors": "Nothing was saved. Fix the marked fields.",
+      "judgment": "judgment call",
+      "judgment_hint": "A threshold chosen by judgment, not an industry standard.",
+      "broker_setup_link": "Broker setup",
+      "llm_status": "LLM backend status",
+      "agents": "Per-agent overrides",
+      "agents_col": {
+        "role": "Agent",
+        "chain": "LLM backends",
+        "model": "Model",
+        "effort": "Effort"
+      },
+      "agents_default": "default",
+      "agents_edit": "Edit them in config.toml under [llm.agents.<role>].",
+      "providers": "Data providers",
+      "providers_col": {
+        "name": "Name",
+        "state": "State",
+        "data": "Data",
+        "detail": "Detail"
+      },
+      "sources": "Event sources",
+      "no_status": "No status yet.",
+      "last_ok": "last success {time}",
+      "section": {
+        "general": "General",
+        "broker": "Broker",
+        "marketdata": "Market data",
+        "llm": "Models",
+        "tax": "Tax",
+        "hedging": "Hedging",
+        "review": "Review",
+        "schedule": "Schedule",
+        "events": "Events",
+        "account": "Account type"
+      },
+      "state": {
+        "ok": "working",
+        "error": "last call failed",
+        "degraded": "paused after errors",
+        "needs_consent": "needs Yahoo acknowledgement",
+        "needs_api_key": "needs an API key",
+        "needs_contact_email": "needs a contact email address",
+        "needs_other": "not set up",
+        "unused": "not used yet",
+        "off": "off",
+        "needs_news_consent": "needs the headline switch"
+      },
+      "backend": {
+        "claude_code": "Claude Code CLI",
+        "codex": "Codex CLI",
+        "agy": "Antigravity CLI",
+        "anthropic_api": "Anthropic API"
+      },
+      "option": {
+        "language": {
+          "en": "English",
+          "zh": "中文"
+        },
+        "broker_kind": {
+          "none": "Not connected",
+          "ibkr_flex": "IBKR Flex Web Service",
+          "ibkr_flex_file": "Flex XML file",
+          "csv": "CSV files"
+        },
+        "effort": {
+          "default": "LLM backend default",
+          "low": "low",
+          "medium": "medium",
+          "high": "high"
+        },
+        "tax_profile": {
+          "us_taxable": "US taxable account",
+          "us_ira": "US IRA (tax-advantaged)",
+          "non_us": "Not a US taxpayer",
+          "off": "Hide tax checks"
+        },
+        "weekday": {
+          "mon": "Monday",
+          "tue": "Tuesday",
+          "wed": "Wednesday",
+          "thu": "Thursday",
+          "fri": "Friday",
+          "sat": "Saturday",
+          "sun": "Sunday"
+        },
+        "account_capability": {
+          "unknown": "Unknown (use the broker data)",
+          "cash": "Cash account",
+          "margin": "Margin account"
+        },
+        "account_is_ira": {
+          "unknown": "Unknown (use the broker data and the tax profile)",
+          "yes": "Yes, an IRA",
+          "no": "No"
+        }
+      },
+      "error": {
+        "secret_spaces": "Remove the spaces.",
+        "choice": "Choose one of the listed options.",
+        "whole_number": "Enter a whole number.",
+        "number": "Enter a number.",
+        "range": "Enter a value from {low} to {high}.",
+        "time": "Enter a time as HH:MM, e.g. 07:30.",
+        "email": "Enter an email address such as name@example.com.",
+        "currency": "Enter a three-letter currency code such as USD.",
+        "symbol": "Enter a ticker symbol such as SPY.",
+        "chain_empty": "List at least one LLM backend.",
+        "chain_unknown": "Unknown LLM backend: {names}. Use: {known}.",
+        "chain_duplicate": "List each LLM backend once.",
+        "query_id": "The Query ID is the number shown next to the query in the IBKR portal.",
+        "order": "Must be lower than \"{other}\".",
+        "invalid": "This value is not valid.",
+        "date": "Enter a date as YYYY-MM-DD.",
+        "mapping_line": "Line {line}: write SYMBOL = asset class.",
+        "mapping_class": "Line {line}: unknown asset class. Use one of: {allowed}, or commodity:<kind>.",
+        "invalid_paths": "These settings are not valid: {paths}"
+      },
+      "field": {
+        "general": {
+          "language": "Language",
+          "base_currency": "Base currency",
+          "contact_email": "Contact email",
+          "contact_email_help": "Sent to sec.gov and bls.gov, nowhere else.",
+          "contact_email_hint": "Empty: no SEC filings, earnings dates from SEC filings, fund holdings from SEC N-PORT or the SPDR and VanEck files, or BLS release dates.",
+          "contact_email_placeholder": "name@example.com"
+        },
+        "broker": {
+          "kind": "Holdings source",
+          "ibkr_flex": {
+            "token": "Flex token",
+            "query_id": "Flex Query ID",
+            "token_expires": "Token expiry date (optional)",
+            "account_id": "Account to read (if the query has several)",
+            "lookback_days": "Trades and cash activity per sync",
+            "file_path": "Flex XML file path"
+          },
+          "csv": {
+            "positions_path": "Positions CSV path",
+            "trades_path": "Trades CSV path (optional)",
+            "account_id": "Account label (optional)"
+          }
+        },
+        "marketdata": {
+          "yahoo_consent": "Use Yahoo Finance",
+          "yahoo_consent_help": "Sends ticker symbols only. Yahoo has no official API and restricts automated access.",
+          "history_years": "Price history to download",
+          "asset_class_overrides": "Asset class corrections",
+          "api_keys": {
+            "tiingo": "Tiingo API key",
+            "alphavantage": "Alpha Vantage API key",
+            "finnhub": "Finnhub API key",
+            "fred": "FRED API key",
+            "openfigi": "OpenFIGI API key"
+          },
+          "history_years_hint": "With fewer than 10 years, scenarios lose their factor covariance and older crisis replays are left out.",
+          "asset_class_overrides_placeholder": "GLD = commodity:gold",
+          "asset_class_overrides_hint": "One per line. Classes: equity, bond, treasury_bills, cash, real_estate, crypto, multi_asset, other, or commodity:<kind>."
+        },
+        "llm": {
+          "chain": "LLM backend order",
+          "share_dollar_amounts": "Send dollar amounts to models",
+          "share_dollar_amounts_help": "Off: models see weights and percentages, never dollar amounts. Account numbers are never sent.",
+          "critic_prefers_other_vendor": "Critic uses another vendor's model",
+          "allow_web_search": "Allow web search",
+          "allow_web_search_help": "Search queries can reveal which companies you hold.",
+          "max_parallel_per_backend": "Parallel calls per LLM backend",
+          "timeout_s": "Time limit per call",
+          "backend": {
+            "enabled": "Use this LLM backend",
+            "model": "Model",
+            "effort": "Effort",
+            "command": "Command path",
+            "api_key": "API key",
+            "model_help_anthropic": "Empty: the mid-tier model; the top one costs several times more.",
+            "model_placeholder": "LLM backend default",
+            "model_placeholder_anthropic": "Sonnet",
+            "command_placeholder": "found on PATH"
+          },
+          "chain_placeholder": "claude_code, codex, agy, anthropic_api"
+        },
+        "tax": {
+          "profile": "Tax situation"
+        },
+        "hedging": {
+          "enabled": "Suggest hedges",
+          "max_cost_pct_nav_per_year": "Highest hedge cost",
+          "min_hedge_effectiveness": "Lowest hedge effectiveness",
+          "sizing_tolerance": "Sizing tolerance",
+          "allow_options": "Include option hedges",
+          "allow_short_etf": "Include short ETF hedges",
+          "max_cost_pct_nav_per_year_hint": "Costlier hedges are still listed, marked over the cost limit."
+        },
+        "review": {
+          "benchmark": "Benchmark",
+          "events_ahead_days": "Events ahead",
+          "events_back_days": "Events back",
+          "max_findings_in_summary": "Alerts in the summary",
+          "single_name_watch": "Single position: watch at",
+          "single_name_warning": "Single position: warning at",
+          "cluster_correlation": "Correlation that makes \"one bet\"",
+          "cluster_risk_share_warning": "One bet's share of risk: warning at",
+          "idle_cash_watch": "Idle cash: watch at",
+          "margin_cushion_warning": "Margin cushion: warning below",
+          "margin_cushion_critical": "Margin cushion: critical below",
+          "margin_cushion_warning_hint": "Excess liquidity as a share of net liquidation value."
+        },
+        "schedule": {
+          "enabled": "Run on a schedule while the server runs",
+          "daily_at": "Daily check at (local time)",
+          "weekly_on": "Weekly review on"
+        },
+        "events": {
+          "news_feeds_consent": "Use Google News and Yahoo headline feeds",
+          "news_feeds_consent_help": "Both sites restrict automated access. Kept separate from the Yahoo Finance prices switch."
+        },
+        "account": {
+          "capability": "Cash or margin account",
+          "is_ira": "IRA"
+        }
+      },
+      "agents_none": "No overrides",
+      "unit": {
+        "pct_nav": "% of net liquidation value",
+        "pct_nav_year": "% of net liquidation value a year",
+        "pct_risk": "% of portfolio risk",
+        "pct_risk_removed": "% of risk removed",
+        "pct_off_size": "% over or under size",
+        "correlation": "0 to 1"
+      }
+    }
+  }
+}

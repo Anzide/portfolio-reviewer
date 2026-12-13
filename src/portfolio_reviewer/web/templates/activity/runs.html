@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% import "macros/ui.html" as ui with context %}
+{% import "activity/_macros.html" as am with context %}
+{% block title %}{{ t("activity.runs.title") }}{% endblock %}
+{% block content %}
+<h1>{{ t("activity.alerts.title") }}</h1>
+{{ am.alerts_tabs("runs") }}
+{% if runs %}
+<section class="block">
+<div class="table-wrap">
+<table class="data">
+  <thead>
+    <tr>
+      <th scope="col">{{ t("activity.runs.col.started") }}</th>
+      <th scope="col">{{ t("activity.runs.col.kind") }}</th>
+      <th scope="col">{{ t("activity.runs.col.status") }}</th>
+      <th scope="col">{{ t("activity.runs.col.as_of") }}</th>
+      <th scope="col" class="num">{{ t("activity.runs.col.duration") }}</th>
+      <th scope="col" class="num">{{ t("activity.runs.col.findings") }}</th>
+      <th scope="col">{{ t("activity.runs.col.problems") }}</th>
+      <th scope="col">{{ t("activity.runs.col.models") }}</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for v in runs %}
+    {% set r = v.run %}
+    {% set st = r.status|string %}
+    <tr id="run-{{ r.id }}">
+      <td>{{ datetime(r.started_at) }}</td>
+      <td>{{ t("activity.runs.kind." ~ (r.kind|string)) }}</td>
+      <td>{{ ui.state_badge(t("shell.jobs.status." ~ st), {"ok": "ok", "partial": "warn", "failed": "bad", "running": "accent"}.get(st, "muted")) }}</td>
+      <td>{{ date(r.as_of) }}</td>
+      <td class="num">{% if v.duration_s is none %}<span class="muted">{{ MISSING }}</span>{% else %}{{ num(v.duration_s, 0) }} {{ t("common.unit.seconds") }}{% endif %}</td>
+      <td class="num">{% if v.report %}{{ v.report.findings_total }}{% if v.report.findings_dropped_by_critic %} <span class="muted small">{{ t("activity.runs.dropped", count=v.report.findings_dropped_by_critic) }}</span>{% endif %}{% else %}<span class="muted">{{ MISSING }}</span>{% endif %}</td>
+      <td>
+        {% set problems = r.stage_errors|length + (v.report.agent_errors|length if v.report else 0) + (1 if r.error else 0) %}
+        {% if problems %}
+        <details>
+          <summary>{{ t("activity.runs.problems", count=problems) }}</summary>
+          <ul class="plain small">
+            {% if r.error %}<li><strong>{{ t("activity.runs.run_error") }}</strong>: {{ r.error }}</li>{% endif %}
+            {% for name, message in r.stage_errors.items() %}<li><strong>{{ t("shell.jobs.stage." ~ name) if t.has("shell.jobs.stage." ~ name) else name }}</strong>: {{ message }}</li>{% endfor %}
+            {% if v.report %}{% for role, message in v.report.agent_errors.items() %}<li><strong>{{ t("activity.agent." ~ role) if t.has("activity.agent." ~ role) else t("activity.runs.agent", role=role) }}</strong>: {{ message }}</li>{% endfor %}{% endif %}
+          </ul>
+        </details>
+        {% else %}<span class="muted">{{ MISSING }}</span>{% endif %}
+      </td>
+      <td>
+        {% if v.usage %}
+        <details>
+          <summary>{{ t("activity.runs.calls", count=v.usage|sum(attribute="calls")) }}</summary>
+          <table class="data compact">
+            <thead>
+              <tr>
+                <th scope="col">{{ t("activity.runs.col.backend") }}</th>
+                <th scope="col" class="num">{{ t("activity.runs.col.calls") }}</th>
+                <th scope="col" class="num">{{ t("activity.runs.col.tokens") }}</th>
+                <th scope="col" class="num">{{ t("activity.runs.col.cost") }}</th>
+                <th scope="col" class="num">{{ t("activity.runs.col.time") }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for u in v.usage %}
+              <tr>
+                <td>{{ u.backend }}{% if u.model %} <span class="muted">{{ u.model }}</span>{% endif %}</td>
+                <td class="num">{{ u.calls }}{% if u.failed %} <span class="neg">{{ t("activity.runs.failed", count=u.failed) }}</span>{% endif %}</td>
+                <td class="num">{% if u.input_tokens is none and u.output_tokens is none %}<span class="muted">{{ MISSING }}</span>{% else %}{{ t("activity.runs.tokens", input=num(u.input_tokens, 0), output=num(u.output_tokens, 0)) }}{% endif %}{% if u.tokens_partial and (u.input_tokens is not none or u.output_tokens is not none) %} {{ ui.flag_badge("partial") }}{% endif %}</td>
+                <td class="num">
+                  {% if u.cost_usd is none %}{% if u.estimated_cost_usd is none %}<span class="muted" title="{{ t('activity.runs.no_cost') }}">{{ MISSING }}</span>{% endif %}
+                  {% else %}{{ money(u.cost_usd, "USD", 2) }}{% if u.cost_partial %} {{ ui.flag_badge("partial") }}{% endif %}{% endif %}
+                  {% if u.estimated_cost_usd is not none %}{% if u.cost_usd is not none %}<br>{% endif %}<span class="muted">{{ money(u.estimated_cost_usd, "USD", 2) }}</span> <span class="badge flag flag-estimated" title="{{ t('activity.runs.estimated_hint') }}">{{ t("activity.runs.est") }}</span>{% endif %}
+                </td>
+                <td class="num">{{ num(u.seconds, 0) }} {{ t("common.unit.seconds") }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </details>
+        {% else %}<span class="muted">{{ t("activity.runs.no_llm") }}</span>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+</section>
+{% else %}
+<div class="empty"><p class="empty-title">{{ t("activity.runs.empty") }}</p></div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% import "macros/ui.html" as ui with context %}
+{% block title %}{{ t("activity.theses.delete_title", symbol=thesis.symbol) }}{% endblock %}
+{% block content %}
+<section class="block confirm">
+  <h1>{{ t("activity.theses.delete_title", symbol=thesis.symbol) }}</h1>
+  <p class="muted">{% if check_count %}{{ t("activity.theses.delete_warning", count=check_count) }} {% endif %}{{ t("activity.theses.delete_final") }}</p>
+  <div class="actions">
+    <form method="post" action="/theses/{{ thesis.id }}/delete">
+      {{ ui.csrf_field() }}
+      <button type="submit" class="btn btn-primary">{{ t("activity.theses.delete_confirm") }}</button>
+    </form>
+    <a class="btn" href="/theses/{{ thesis.id }}">{{ t("activity.theses.cancel") }}</a>
+  </div>
+</section>
+{% endblock %}

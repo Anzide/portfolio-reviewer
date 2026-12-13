@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="{{ 'zh-CN' if lang == 'zh' else 'en' }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="csrf-token" content="{{ csrf_token }}">
+<meta name="referrer" content="same-origin">
+<title>{% block title %}{% endblock %} · {{ t("shell.app_name") }}</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/app.css?v={{ static_version }}">
+{% for area in ("portfolio", "activity", "shell") %}
+<link rel="stylesheet" href="/static/{{ area }}.css?v={{ static_version }}">
+{% endfor %}
+<script src="/static/app.js?v={{ static_version }}" defer></script>
+</head>
+<body>
+{%- set here = request.url.path ~ ("?" ~ request.url.query if request.url.query else "") %}
+<a class="skip" href="#main">{{ t("shell.skip_to_content") }}</a>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/">{{ t("shell.app_name") }}</a>
+    <nav class="mainnav" aria-label="{{ t('shell.nav.label') }}">
+      <ul>
+        {% for item in nav %}
+        <li><a href="{{ item.path }}"{% if nav_active == item.key %} aria-current="page"{% endif %}>{{ t("shell.nav." ~ item.key) }}</a></li>
+        {% endfor %}
+      </ul>
+    </nav>
+    <form method="post" action="/setup/language" class="lang-switch" aria-label="{{ t('shell.nav.language') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="next" value="{{ here }}">
+      <button type="submit" name="language" value="en" lang="en"{% if lang == 'en' %} aria-pressed="true"{% endif %}>EN</button>
+      <button type="submit" name="language" value="zh" lang="zh-CN"{% if lang == 'zh' %} aria-pressed="true"{% endif %}>中文</button>
+    </form>
+  </div>
+</header>
+<main id="main" class="page">
+{% block content %}{% endblock %}
+</main>
+{# The bar along the foot: the state of the last job (a link to the Jobs page)
+   and the one main action. While a job runs the page script keeps it current. #}
+{% set job = jobs_view.job %}
+<footer class="app-bar" data-job-bar data-running="{{ 'true' if job_running else 'false' }}" data-state-url="/jobs/state.json" aria-live="polite">
+  <a class="app-bar-status" href="/jobs"{% if request.url.path == '/jobs' %} aria-current="page"{% endif %}>
+    <span class="pulse" data-job-pulse aria-hidden="true"{% if not job_running %} hidden{% endif %}></span>
+    <strong class="app-bar-label">{{ t("shell.nav.jobs_running") if job_running else t("shell.nav.jobs") }}</strong>
+    {% if job %}
+    <span>{{ job.kind_label }}</span>
+    <span class="badge tone-{{ {'ok': 'ok', 'partial': 'warn', 'failed': 'bad', 'running': 'accent'}.get(job.status, 'muted') }}" data-job-status>{{ job.status_label }}</span>
+    <span data-job-summary>{{ job.summary }}</span>
+    {% endif %}
+  </a>
+  <form method="post" action="/jobs/start">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="kind" value="manual">
+    <input type="hidden" name="next" value="{{ here }}">
+    <button type="submit" class="btn btn-primary btn-cta" data-job-start{% if job_running %} disabled{% endif %}>{{ t("shell.jobs.start.manual") }}</button>
+  </form>
+</footer>
+</body>
+</html>

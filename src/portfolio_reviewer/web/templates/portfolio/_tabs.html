@@ -1,0 +1,8 @@
+{#-
+  Tabs inside a page. Expects: tabs (list of (key, path, label key)), tab, rv.
+-#}
+<nav class="subnav" aria-label="{{ t('portfolio.tabs.label') }}">
+  {% for key, path, label in tabs %}
+  <a href="{{ path }}{{ rv.query }}"{% if tab == key %} aria-current="page"{% endif %}>{{ t(label) }}</a>
+  {% endfor %}
+</nav>

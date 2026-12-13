@@ -1,0 +1,181 @@
+{#-
+  Macros of the activity pages. Import with context:
+      {% import "activity/_macros.html" as am with context %}
+
+  event_severity(row)          badge for an EventRow's severity
+  event_table(rows, dated)     table of EventRows; dated adds a date column
+  date_status_badge(event)     estimated / tentative / confirmed / occurred
+  verdict_badge(state)         thesis state: none, intact, weakened, broken, unknown, unchecked
+  outcome_badge(outcome)       hit / miss / inconclusive of a FindingOutcome
+  alerts_tabs(tab)             Alerts / Look-back / Runs tabs
+  done_notice(prefix, done)    the flash message activity.<prefix>.done.<done>, if any
+  group_rate(stats, min_count) hit rate with its interval, or "too few to judge"
+  status_forms(f, next_path)   acknowledge / dismiss / reopen forms for a finding
+  manual_form(f, next_path)    hit / miss / inconclusive forms for a manual claim
+  group_table(rows, header, min_count)  scorecard GroupRows as a table
+-#}
+{% import "macros/ui.html" as ui with context %}
+
+{% macro event_severity(row) -%}
+<span class="badge sev sev-{{ row.tone }}">{{ t("activity.events.severity." ~ (row.event.severity|string)) }}</span>
+{%- endmacro %}
+
+{% macro date_status_badge(e) -%}
+{%- set ds = e.date_status|string -%}
+{% if ds == "estimated" %}{{ ui.flag_badge("estimated") }}
+{% elif ds == "tentative" %}{{ ui.state_badge(t("activity.events.date_status.tentative"), "warn") }}
+{% elif ds == "confirmed" %}{{ ui.state_badge(t("activity.events.date_status.confirmed"), "ok") }}
+{% else %}{{ ui.state_badge(t("activity.events.date_status.occurred"), "muted") }}{% endif %}
+{%- endmacro %}
+
+{% macro _event_badges(row) -%}
+{%- set e = row.event -%}
+{%- set ds = e.date_status|string -%}
+{% if (e.type|string) == "earnings" or ds in ("estimated", "tentative") %}{{ date_status_badge(e) }}{% endif %}
+{% if row.conflict %}{{ ui.state_badge(t("activity.events.date_conflict"), "warn") }}{% endif %}
+{% if "not_evaluated" in row.flags %}{{ ui.flag_badge("not_evaluated") }}{% endif %}
+{%- endmacro %}
+
+{% macro _when(e) -%}
+{%- set tod = e.time_of_day|string -%}
+{%- if (e.type|string) == "earnings" -%}{{ t("activity.events.time_of_day." ~ tod) }}
+{%- elif e.time -%}<time datetime="{{ e.time.isoformat() }}">{{ datetime(e.time) }}</time>
+{%- else -%}<span class="muted">{{ MISSING }}</span>
+{%- endif -%}
+{%- endmacro %}
+
+{% macro event_table(rows, dated=false) -%}
+<div class="table-wrap">
+<table class="data">
+  <thead>
+    <tr>
+      {% if dated %}<th scope="col">{{ t("activity.events.col.date") }}</th>{% endif %}
+      <th scope="col">{{ t("activity.events.col.holding") }}</th>
+      <th scope="col">{{ t("activity.events.col.event") }}</th>
+      <th scope="col">{{ t("activity.events.col.when") if not dated else t("activity.events.col.severity") }}</th>
+      <th scope="col" class="num">{{ t("activity.events.col.weight") }}</th>
+      {% if not dated %}<th scope="col">{{ t("activity.events.col.severity") }}</th>{% endif %}
+      <th scope="col">{{ t("activity.events.col.source") }}</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in rows %}
+    {% set e = row.event %}
+    <tr>
+      {% if dated %}<td><time datetime="{{ iso_date(e.date) }}">{{ date(e.date, short=true) }}</time></td>{% endif %}
+      <td>{% if row.market_wide %}<span class="muted">{{ t("activity.events.market_wide") }}</span>{% else %}{{ row.symbols|join(", ") }}{% endif %}</td>
+      <td>
+        <span class="muted small">{{ t("activity.events.type." ~ (e.type|string)) }}</span>
+        {{ e.title }}
+        {% if row.items %}<span class="small">· {{ t("activity.events.items", items=row.items|join(", ")) }}</span>{% endif %}
+        {{ _event_badges(row) }}
+        {% if e.summary %}
+        <details class="small"><summary>{{ t("activity.events.more") }}</summary><p>{{ e.summary }}</p></details>
+        {% endif %}
+      </td>
+      <td>{% if dated %}{{ event_severity(row) }}{% else %}{{ _when(e) }}{% endif %}</td>
+      <td class="num">{% if row.weight is none %}<span class="muted">{{ MISSING }}</span>{% else %}{{ pct(row.weight) }}{% endif %}</td>
+      {% if not dated %}<td>{{ event_severity(row) }}</td>{% endif %}
+      <td class="small">
+        <span class="muted">{{ (source_labels|default({})).get(e.source, e.source) }}</span>
+        {% if row.url %}<a href="{{ row.url }}" rel="noopener noreferrer" target="_blank">{{ t("activity.events.open_link") }}</a>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{%- endmacro %}
+
+{% macro verdict_badge(state) -%}
+{%- set tone = {"none": "muted", "intact": "ok", "weakened": "warn", "broken": "bad", "unknown": "muted", "unchecked": "muted"}.get(state, "muted") -%}
+{{ ui.state_badge(t("activity.theses.state." ~ state), tone) }}{% if state == "unknown" %} {{ ui.flag_badge("missing") }}{% endif %}
+{%- endmacro %}
+
+{% macro outcome_badge(outcome) -%}
+{%- set r = outcome.result|string -%}
+{{ ui.state_badge(t("activity.alerts.outcome." ~ r), {"hit": "accent", "miss": "muted", "inconclusive": "warn"}.get(r, "muted")) }}
+{%- endmacro %}
+
+{% macro alerts_tabs(tab) -%}
+<nav class="subnav" aria-label="{{ t('activity.alerts.tabs') }}">
+  <a href="/alerts"{% if tab == "findings" %} aria-current="page"{% endif %}>{{ t("activity.alerts.tab.findings") }}</a>
+  <a href="/alerts/scorecard"{% if tab == "scorecard" %} aria-current="page"{% endif %}>{{ t("activity.alerts.tab.scorecard") }}</a>
+  <a href="/runs"{% if tab == "runs" %} aria-current="page"{% endif %}>{{ t("activity.runs.title") }}</a>
+</nav>
+{%- endmacro %}
+
+{% macro done_notice(prefix, done) -%}
+{% if done and t.has("activity." ~ prefix ~ ".done." ~ done) %}
+<div class="notice notice-ok" role="status">{{ t("activity." ~ prefix ~ ".done." ~ done) }}</div>
+{% endif %}
+{%- endmacro %}
+
+{% macro group_rate(s, min_count) -%}
+{%- if s.enough and s.hit_rate is not none -%}
+<span class="num">{{ pct(s.hit_rate, 0) }}</span>
+<span class="muted small">({{ pct(s.interval_low, 0) }}–{{ pct(s.interval_high, 0) }})</span>
+{%- else -%}
+<span class="muted" title="{{ t('activity.scorecard.too_few_hint', min=min_count) }}">{{ t("activity.scorecard.too_few_short") }}</span>
+{%- endif -%}
+{%- endmacro %}
+
+{% macro status_forms(f, next_path) -%}
+{%- set status = f.status|string -%}
+{% if status not in ("dropped_by_critic", "superseded") %}
+{% for target in ("acknowledged", "dismissed", "open") if target != status %}
+<form method="post" action="/alerts/{{ f.id }}/status">
+  {{ ui.csrf_field() }}
+  <input type="hidden" name="status" value="{{ target }}">
+  <input type="hidden" name="next" value="{{ next_path }}">
+  <button type="submit" class="btn btn-small">{{ t("common.finding.action." ~ target) }}</button>
+</form>
+{% endfor %}
+{% endif %}
+{%- endmacro %}
+
+{% macro manual_form(f, next_path) -%}
+{% for result in ("hit", "miss", "inconclusive") %}
+<form method="post" action="/alerts/{{ f.id }}/outcome">
+  {{ ui.csrf_field() }}
+  <input type="hidden" name="result" value="{{ result }}">
+  <input type="hidden" name="next" value="{{ next_path }}">
+  <button type="submit" class="btn btn-small">{{ t("activity.alerts.mark." ~ result) }}</button>
+</form>
+{% endfor %}
+{%- endmacro %}
+
+{% macro group_table(rows, header, min_count) -%}
+{% if rows %}
+<div class="table-wrap">
+<table class="data">
+  <thead>
+    <tr>
+      <th scope="col">{{ header }}</th>
+      <th scope="col" class="num">{{ t("activity.scorecard.col.scorable") }}</th>
+      <th scope="col" class="num">{{ t("activity.scorecard.col.pending") }}</th>
+      <th scope="col" class="num">{{ t("activity.scorecard.col.hits") }}</th>
+      <th scope="col" class="num">{{ t("activity.scorecard.col.misses") }}</th>
+      <th scope="col" class="num">{{ t("activity.scorecard.col.inconclusive") }}</th>
+      <th scope="col">{{ t("activity.scorecard.hit_rate") }}</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for r in rows %}
+    <tr>
+      <td>{{ r.label }}</td>
+      <td class="num">{{ r.stats.scorable }}</td>
+      <td class="num">{{ r.stats.pending }}</td>
+      <td class="num">{{ r.stats.hits }}</td>
+      <td class="num">{{ r.stats.misses }}</td>
+      <td class="num">{{ r.stats.inconclusive }}</td>
+      <td>{{ group_rate(r.stats, min_count) }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p class="muted">{{ t("common.no_rows") }}</p>
+{% endif %}
+{%- endmacro %}

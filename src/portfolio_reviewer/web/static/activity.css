@@ -1,0 +1,42 @@
+/* Layout that only the activity pages use. Tokens and shared components are in app.css. */
+
+/* A page title with its one action beside it. */
+.page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1rem; }
+
+/* Filters above a list: segmented controls that wrap on narrow screens. */
+.filter-bar { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; margin: 1rem 0 0; }
+.filter-bar .form.inline { margin: 0; }
+.filter-bar select { min-width: 0; }
+.seg.seg-wrap { flex-wrap: wrap; max-width: 100%; }
+.seg-count { color: var(--ink2); font-size: 0.84rem; margin-left: 0.2rem; }
+.seg > [aria-current="page"] .seg-count { color: var(--ink); }
+
+/* A section heading with a control on the same line. */
+.section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem 1rem; }
+.section-head > h2 { margin-bottom: 0.25rem; }
+.market-toggle { display: inline-flex; align-items: center; gap: 0.4rem; }
+
+/* The sources row on the events page: summary pills sit beside the title. */
+#sources > summary { flex-wrap: wrap; row-gap: 0.25rem; }
+#sources > summary .muted { font-weight: 400; }
+
+/* The alert list's titles are h2 for the heading order; they keep the card title's look. */
+h2.finding-title { font-family: var(--sans); letter-spacing: inherit; }
+
+/* Buttons in a row. */
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.actions form { margin: 0; }
+
+/* Thesis detail: state pills on the left, actions on the right. */
+.thesis-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: 0.75rem 0 0; }
+.thesis-state { margin: 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
+
+/* The delete question. */
+.confirm { max-width: 36rem; }
+.confirm h1 { font-size: 1.9rem; }
+.confirm .actions { margin-top: 1.1rem; }
+
+/* Scorecard: a second heading inside one card, and the counts under the tiles. */
+.next-h { margin-top: 1.6rem; }
+.counts-line { margin: 0.6rem 0 0; }
+.outcome-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.9rem; }

@@ -1,0 +1,6 @@
+date,symbol,side,quantity,price,commission,currency,trade_id,fx_rate_to_base
+2026-11-18,GOOG,sell,50,290,1.00,USD,T1,
+2026-12-03,GOOG,buy,30,295,-1.00,USD,,
+2026-12-03,GOOG,buy,30,295,-1.00,USD,,
+2026-12-04T10:30:00-05:00,SAP,buy,10,190,2.50,EUR,,1.09
+2026-12-05,XYZ,buy,1,10,0,USD,,

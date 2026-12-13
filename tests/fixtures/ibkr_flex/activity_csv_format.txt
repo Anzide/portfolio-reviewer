@@ -1,0 +1,2 @@
+"ClientAccountID","AccountAlias","Model","CurrencyPrimary","AssetClass","Symbol","Quantity","MarkPrice"
+"U0000000","","","USD","STK","GOOG","30","300"

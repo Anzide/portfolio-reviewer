@@ -1,0 +1,536 @@
+{
+  "shell": {
+    "app_name": "Portfolio Reviewer",
+    "skip_to_content": "跳到正文",
+    "nav": {
+      "label": "主导航",
+      "review": "复盘",
+      "holdings": "持仓",
+      "risk": "风险",
+      "events": "事件",
+      "theses": "投资逻辑",
+      "alerts": "提醒",
+      "settings": "设置",
+      "jobs": "任务",
+      "jobs_running": "任务运行中",
+      "language": "语言"
+    },
+    "common": {
+      "saved": "已保存。",
+      "save": "保存",
+      "clear": "清除",
+      "secret_set": "已设置",
+      "secret_unset": "未设置",
+      "secret_env": "由环境变量提供"
+    },
+    "error": {
+      "home": "返回首页",
+      "http_400": {
+        "title": "请求有误",
+        "text": "请返回后重试。"
+      },
+      "http_403": {
+        "title": "不允许",
+        "text": "不允许这个请求。"
+      },
+      "http_404": {
+        "title": "页面不存在",
+        "text": "这个地址没有页面。"
+      },
+      "http_405": {
+        "title": "不允许",
+        "text": "这个地址不接受这类请求。"
+      },
+      "http_413": {
+        "title": "文件过大",
+        "text": "上传上限为 25 MB。"
+      },
+      "http_500": {
+        "title": "出现错误",
+        "text": "详情见服务器日志。请重试。"
+      },
+      "http_other": {
+        "title": "请求失败",
+        "text": "请求未能完成。"
+      },
+      "engine_unavailable": {
+        "title": "应用无法启动",
+        "text": "修正下面的问题后刷新页面。"
+      },
+      "rejected_host": {
+        "title": "地址不对",
+        "text": "请在 127.0.0.1 或 localhost 上，用启动时的端口打开。"
+      },
+      "rejected_origin": {
+        "title": "来自其他网站的请求",
+        "text": "请求来自其他网站，已被拒绝。"
+      },
+      "rejected_csrf": {
+        "title": "表单已失效",
+        "text": "请刷新页面后重试。"
+      },
+      "rejected_too_large": {
+        "title": "文件过大",
+        "text": "上传上限为 25 MB。"
+      }
+    },
+    "jobs": {
+      "title": "任务",
+      "setup_first": "设置尚未完成。",
+      "open_setup": "打开设置向导",
+      "history": "运行记录",
+      "last_snapshot": "最新持仓：{date}",
+      "never": "暂无",
+      "col": {
+        "kind": "类型",
+        "status": "状态",
+        "started": "开始时间",
+        "as_of": "持仓日期",
+        "problems": "问题"
+      },
+      "run_kind": {
+        "daily": "每日检查",
+        "weekly": "每周复盘",
+        "manual": "复盘",
+        "scoring": "提醒评分"
+      },
+      "status": {
+        "running": "运行中",
+        "ok": "完成",
+        "partial": "完成，有问题",
+        "failed": "失败"
+      },
+      "stage_problems": "{count} 个步骤有问题",
+      "stage_problems_one": "{count} 个步骤有问题",
+      "stage_error": "{stage}：{message}",
+      "no_runs": "还没有运行记录",
+      "no_runs_next": "先点击「同步持仓」。",
+      "start": {
+        "sync": "同步持仓",
+        "manual": "运行复盘",
+        "scoring": "为过去的提醒评分"
+      },
+      "kind": {
+        "sync": "持仓同步",
+        "daily": "每日检查",
+        "weekly": "每周复盘",
+        "manual": "复盘",
+        "scoring": "提醒评分"
+      },
+      "stage_status": {
+        "running": "进行中",
+        "ok": "完成",
+        "skipped": "已跳过",
+        "failed": "失败"
+      },
+      "summary": {
+        "running": "自 {time} 起运行。",
+        "ok": "于 {time} 完成。",
+        "partial": "于 {time} 完成，部分步骤有问题。",
+        "failed": "于 {time} 中止。"
+      },
+      "stage": {
+        "sync": "读取券商数据",
+        "prices": "价格",
+        "classification": "证券分类",
+        "events": "事件",
+        "analytics": "分析计算",
+        "rules": "规则检查",
+        "agents": "agent",
+        "scoring": "评分",
+        "save": "保存"
+      },
+      "sync_first": "还没有载入持仓。",
+      "idle": "空闲"
+    },
+    "setup": {
+      "title": "设置向导",
+      "todo": "待办",
+      "usable": "持仓已载入。",
+      "broker": {
+        "title": "券商",
+        "ready": "可以同步",
+        "not_ready": "未完成",
+        "last_snapshot": "最新持仓：{date}",
+        "notes": "这个来源无法提供",
+        "in_use": "使用中"
+      },
+      "ibkr": {
+        "title": "IBKR Flex Web Service",
+        "lockout": "IBKR 已暂停这个 IP 地址的 Flex 请求，直到 {time}。",
+        "blocked": "IBKR 拒绝了这些设置（错误 {code}）。修改 token 或 Query ID 之前不再请求。",
+        "clear_block": "允许再试一次",
+        "error_token": "token 只包含字母和数字，不能有空格。",
+        "error_token_missing": "请填写在 IBKR 网页端生成的 token。",
+        "access": "只读，无法下单或修改订单",
+        "on_save": "不连接 IBKR，第一次同步时才使用这些设置",
+        "rejected": "在你修改 token 或 Query ID 之前不再请求",
+        "steps": "IBKR 网页端操作步骤"
+      },
+      "csv": {
+        "title": "CSV 文件",
+        "format": "文件格式",
+        "col": {
+          "symbol": "代码，例如 GOOG；现金行填币种代码",
+          "asset_class": "stock、etf、option、future、bond、fund、crypto、cash 或 other",
+          "quantity": "空头为负数；期权按合约张数",
+          "price": "每单位最新价格；现金行留空",
+          "cost_basis_price": "每单位平均成本；可以留空",
+          "currency": "价格的币种，例如 USD",
+          "options": "仅期权填写；到期日写成 YYYY-MM-DD，类型填 call 或 put",
+          "fx": "每单位折合多少基础货币；不是基础货币时必填"
+        },
+        "trades_format": "side 填 buy 或 sell，quantity 为正数；可选 trade_id 和期权相关列",
+        "positions": "持仓文件",
+        "trades": "交易记录文件（可选）",
+        "save": "上传",
+        "stored": "应用数据文件夹中的一份副本",
+        "not_included": "保证金数据；净清算价值按持仓加现金计算",
+        "dated": "取持仓文件的修改日期"
+      },
+      "flex_file": {
+        "title": "Flex XML 文件",
+        "file": "Flex XML 文件",
+        "save": "导入",
+        "imported": "已导入 {date} 的报表：{positions} 个持仓，{trades} 笔交易。",
+        "sent": "不发送任何内容",
+        "update": "上传更新的文件",
+        "how": "如何获取文件",
+        "how_text": "在 IBKR 网页端以 XML 格式运行 Activity Flex Query，下载结果文件。"
+      },
+      "upload": {
+        "error_missing": "请选择要上传的文件。",
+        "error_encoding": "文件必须是 UTF-8 文本。请重新另存为 CSV（UTF-8）后再试。",
+        "this_file": "（刚上传）"
+      },
+      "yahoo": {
+        "title": "Yahoo Finance 价格",
+        "on": "已允许",
+        "off": "未允许",
+        "without": "没有风险、因子、情景和对冲数字，除非你在设置中填写 Tiingo 密钥",
+        "accept": "我已了解，使用 Yahoo Finance",
+        "withdraw": "停止使用 Yahoo Finance",
+        "sent": "只有证券代码，不含数量、金额或账户信息",
+        "get": "日线价格历史、证券分类、期权链、基金持仓、分红和财报日期",
+        "terms": "Yahoo 没有官方 API，其条款限制自动访问"
+      },
+      "contact": {
+        "title": "联系邮箱",
+        "address": "邮箱地址",
+        "sent_to": "sec.gov 和 bls.gov，不发给其他地方",
+        "without": "没有 SEC 文件、根据 SEC 文件推算的财报日期、来自 SEC N-PORT 以及 SPDR 和 VanEck 文件的基金持仓，也没有 BLS 发布日期"
+      },
+      "llm": {
+        "title": "模型后端",
+        "col": {
+          "backend": "模型后端",
+          "state": "状态",
+          "use": "使用中"
+        },
+        "state": {
+          "ready": "可用",
+          "unchecked": "已安装，未检查登录",
+          "not_installed": "未安装",
+          "not_signed_in": "未登录",
+          "unusable": "不可用",
+          "unknown": "未检查"
+        },
+        "use": {
+          "disabled": "已在设置中关闭",
+          "in_chain": "是",
+          "skipped": "可用前跳过",
+          "not_in_chain": "不在顺序中"
+        },
+        "todo": {
+          "unchecked": "如果失败，请在终端中登录。",
+          "not_installed": "安装并登录，或者忽略。",
+          "not_signed_in": "请在终端中登录。",
+          "unusable": "原因见服务器日志。",
+          "unknown": "没有收到状态，请刷新页面。"
+        },
+        "check_again": "重新检查",
+        "ready_count": "{count} 个可用",
+        "none_ready": "暂无可用",
+        "without": "只有规则检查，摘要由代码生成",
+        "sent_dollars": "权重、百分比和金额；不含账户号码",
+        "sent_no_dollars": "只有权重和百分比；不含金额和账户号码",
+        "settings": "模型设置"
+      },
+      "news": {
+        "title": "新闻标题",
+        "on": "已开启",
+        "off": "未开启",
+        "separate": "独立的开关，开启其中一个不会开启另一个",
+        "stored": "标题、链接、发布方和时间，不存文章",
+        "accept": "开启新闻标题",
+        "withdraw": "停止读取新闻标题",
+        "get": "来自 Google News 和 Yahoo Finance 的持仓相关近期新闻标题",
+        "sent": "公司名称或证券代码",
+        "terms": "两家网站都限制自动访问"
+      },
+      "account": {
+        "title": "账户类型",
+        "from_broker": "使用券商数据",
+        "broker_wins": "报告了账户类型时以券商数据为准；CSV 文件不含这一信息",
+        "unknown": "现金账户、保证金账户和 IRA 相关检查列为未评估"
+      },
+      "fact": {
+        "access": "权限",
+        "on_save": "保存时",
+        "rejected": "请求被拒后",
+        "sent_ibkr": "发给 IBKR",
+        "update": "更新方式",
+        "current": "当前文件",
+        "stored": "存储",
+        "not_included": "不包含",
+        "dated": "快照日期",
+        "sent": "发送内容",
+        "get": "你会得到",
+        "without": "不开启时",
+        "terms": "条款",
+        "yahoo_switch": "Yahoo 价格",
+        "sent_to": "发给",
+        "broker_data": "券商数据",
+        "unknown": "类型未知时",
+        "without_llm": "没有模型后端时",
+        "sent_models": "模型看到",
+        "without_email": "不填写时"
+      }
+    },
+    "settings": {
+      "title": "设置",
+      "file": "保存在 {path}",
+      "env_note": "来自环境变量，不写入文件：{paths}",
+      "has_errors": "未保存。请修正标出的字段。",
+      "judgment": "主观判断",
+      "judgment_hint": "这是凭判断设定的阈值，并非行业标准。",
+      "broker_setup_link": "券商设置向导",
+      "llm_status": "模型后端状态",
+      "agents": "按 agent 单独设置",
+      "agents_col": {
+        "role": "agent",
+        "chain": "模型后端",
+        "model": "模型",
+        "effort": "推理强度"
+      },
+      "agents_default": "默认",
+      "agents_edit": "在 config.toml 的 [llm.agents.<role>] 中修改。",
+      "providers": "数据提供方",
+      "providers_col": {
+        "name": "名称",
+        "state": "状态",
+        "data": "数据",
+        "detail": "说明"
+      },
+      "sources": "事件来源",
+      "no_status": "暂无状态。",
+      "last_ok": "上次成功 {time}",
+      "section": {
+        "general": "通用",
+        "broker": "券商",
+        "marketdata": "市场数据",
+        "llm": "模型",
+        "tax": "税务",
+        "hedging": "对冲",
+        "review": "复盘",
+        "schedule": "定时运行",
+        "events": "事件",
+        "account": "账户类型"
+      },
+      "state": {
+        "ok": "正常",
+        "error": "上次调用失败",
+        "degraded": "出错后暂停",
+        "needs_consent": "需要确认使用 Yahoo",
+        "needs_api_key": "需要 API 密钥",
+        "needs_contact_email": "需要联系邮箱",
+        "needs_other": "未设置",
+        "unused": "尚未使用",
+        "off": "关闭",
+        "needs_news_consent": "需要开启新闻标题"
+      },
+      "backend": {
+        "claude_code": "Claude Code CLI",
+        "codex": "Codex CLI",
+        "agy": "Antigravity CLI",
+        "anthropic_api": "Anthropic API"
+      },
+      "option": {
+        "language": {
+          "en": "English",
+          "zh": "中文"
+        },
+        "broker_kind": {
+          "none": "未连接",
+          "ibkr_flex": "IBKR Flex Web Service",
+          "ibkr_flex_file": "Flex XML 文件",
+          "csv": "CSV 文件"
+        },
+        "effort": {
+          "default": "模型后端默认",
+          "low": "低",
+          "medium": "中",
+          "high": "高"
+        },
+        "tax_profile": {
+          "us_taxable": "美国应税账户",
+          "us_ira": "美国 IRA（税收优惠账户）",
+          "non_us": "非美国纳税人",
+          "off": "隐藏税务检查"
+        },
+        "weekday": {
+          "mon": "星期一",
+          "tue": "星期二",
+          "wed": "星期三",
+          "thu": "星期四",
+          "fri": "星期五",
+          "sat": "星期六",
+          "sun": "星期日"
+        },
+        "account_capability": {
+          "unknown": "未知（使用券商数据）",
+          "cash": "现金账户",
+          "margin": "保证金账户"
+        },
+        "account_is_ira": {
+          "unknown": "未知（使用券商数据和税务设置）",
+          "yes": "是 IRA 账户",
+          "no": "不是"
+        }
+      },
+      "error": {
+        "secret_spaces": "请去掉空格。",
+        "choice": "请从列出的选项中选择。",
+        "whole_number": "请输入整数。",
+        "number": "请输入数字。",
+        "range": "请输入 {low} 到 {high} 之间的值。",
+        "time": "请按 HH:MM 格式输入时间，例如 07:30。",
+        "email": "请输入邮箱地址，例如 name@example.com。",
+        "currency": "请输入三个字母的币种代码，例如 USD。",
+        "symbol": "请输入证券代码，例如 SPY。",
+        "chain_empty": "请至少列出一个模型后端。",
+        "chain_unknown": "未知的模型后端：{names}。可用：{known}。",
+        "chain_duplicate": "每个模型后端只能列出一次。",
+        "query_id": "Query ID 是 IBKR 网页端查询名称旁显示的数字。",
+        "order": "必须低于「{other}」。",
+        "invalid": "这个值无效。",
+        "date": "请按 YYYY-MM-DD 格式输入日期。",
+        "mapping_line": "第 {line} 行：请写成 代码 = 资产类别。",
+        "mapping_class": "第 {line} 行：未知的资产类别。请使用：{allowed}，或 commodity:<种类>。",
+        "invalid_paths": "以下设置无效：{paths}"
+      },
+      "field": {
+        "general": {
+          "language": "语言",
+          "base_currency": "基础货币",
+          "contact_email": "联系邮箱",
+          "contact_email_help": "发给 sec.gov 和 bls.gov，不发给其他地方。",
+          "contact_email_hint": "留空时：没有 SEC 文件、根据 SEC 文件推算的财报日期、来自 SEC N-PORT 以及 SPDR 和 VanEck 文件的基金持仓，也没有 BLS 发布日期。",
+          "contact_email_placeholder": "name@example.com"
+        },
+        "broker": {
+          "kind": "持仓来源",
+          "ibkr_flex": {
+            "token": "Flex token",
+            "query_id": "Flex Query ID",
+            "token_expires": "token 到期日（可选）",
+            "account_id": "要读取的账户（查询包含多个账户时）",
+            "lookback_days": "每次同步读取的交易和现金记录",
+            "file_path": "Flex XML 文件路径"
+          },
+          "csv": {
+            "positions_path": "持仓 CSV 路径",
+            "trades_path": "交易记录 CSV 路径（可选）",
+            "account_id": "账户名称（可选）"
+          }
+        },
+        "marketdata": {
+          "yahoo_consent": "使用 Yahoo Finance",
+          "yahoo_consent_help": "只发送证券代码。Yahoo 没有官方 API，并限制自动访问。",
+          "history_years": "下载的价格历史",
+          "asset_class_overrides": "资产类别更正",
+          "api_keys": {
+            "tiingo": "Tiingo API 密钥",
+            "alphavantage": "Alpha Vantage API 密钥",
+            "finnhub": "Finnhub API 密钥",
+            "fred": "FRED API 密钥",
+            "openfigi": "OpenFIGI API 密钥"
+          },
+          "history_years_hint": "少于 10 年时，情景分析缺少因子协方差，较早的危机回放也会略去。",
+          "asset_class_overrides_placeholder": "GLD = commodity:gold",
+          "asset_class_overrides_hint": "每行一条。资产类别：equity、bond、treasury_bills、cash、real_estate、crypto、multi_asset、other，或 commodity:<种类>。"
+        },
+        "llm": {
+          "chain": "模型后端顺序",
+          "share_dollar_amounts": "向模型发送金额",
+          "share_dollar_amounts_help": "关闭时：模型只看到权重和百分比，看不到金额。账户号码始终不发送。",
+          "critic_prefers_other_vendor": "复核使用另一家厂商的模型",
+          "allow_web_search": "允许联网搜索",
+          "allow_web_search_help": "搜索内容可能透露你持有哪些公司。",
+          "max_parallel_per_backend": "每个模型后端的并行调用数",
+          "timeout_s": "每次调用的时间上限",
+          "backend": {
+            "enabled": "使用此模型后端",
+            "model": "模型",
+            "effort": "推理强度",
+            "command": "命令路径",
+            "api_key": "API 密钥",
+            "model_help_anthropic": "留空时使用中档模型；最高档模型的费用是它的数倍。",
+            "model_placeholder": "模型后端默认",
+            "model_placeholder_anthropic": "Sonnet",
+            "command_placeholder": "在 PATH 中查找"
+          },
+          "chain_placeholder": "claude_code, codex, agy, anthropic_api"
+        },
+        "tax": {
+          "profile": "税务情况"
+        },
+        "hedging": {
+          "enabled": "提供对冲方案",
+          "max_cost_pct_nav_per_year": "对冲最高成本",
+          "min_hedge_effectiveness": "最低对冲有效性",
+          "sizing_tolerance": "规模容差",
+          "allow_options": "包括期权对冲",
+          "allow_short_etf": "包括做空 ETF 的对冲",
+          "max_cost_pct_nav_per_year_hint": "成本更高的对冲方案仍会列出，并标为超出成本上限。"
+        },
+        "review": {
+          "benchmark": "基准",
+          "events_ahead_days": "未来事件范围",
+          "events_back_days": "过去事件范围",
+          "max_findings_in_summary": "摘要中的提醒数",
+          "single_name_watch": "单一持仓：关注阈值",
+          "single_name_warning": "单一持仓：警告阈值",
+          "cluster_correlation": "视为同一押注的相关系数",
+          "cluster_risk_share_warning": "同一押注的风险占比：警告阈值",
+          "idle_cash_watch": "闲置现金：关注阈值",
+          "margin_cushion_warning": "保证金缓冲：低于此值警告",
+          "margin_cushion_critical": "保证金缓冲：低于此值严重",
+          "margin_cushion_warning_hint": "超额流动性占净清算价值的比例。"
+        },
+        "schedule": {
+          "enabled": "服务运行期间定时运行",
+          "daily_at": "每日检查时间（本地时间）",
+          "weekly_on": "每周复盘日"
+        },
+        "events": {
+          "news_feeds_consent": "使用 Google News 和 Yahoo 新闻标题订阅源",
+          "news_feeds_consent_help": "两家网站都限制自动访问。与 Yahoo Finance 价格开关相互独立。"
+        },
+        "account": {
+          "capability": "现金账户或保证金账户",
+          "is_ira": "IRA 账户"
+        }
+      },
+      "agents_none": "没有单独设置",
+      "unit": {
+        "pct_nav": "% 净清算价值",
+        "pct_nav_year": "% 净清算价值／年",
+        "pct_risk": "% 组合风险",
+        "pct_risk_removed": "% 风险降幅",
+        "pct_off_size": "% 规模偏差",
+        "correlation": "0 到 1"
+      }
+    }
+  }
+}

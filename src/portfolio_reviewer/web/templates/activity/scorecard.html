@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% import "macros/ui.html" as ui with context %}
+{% import "macros/charts.html" as charts with context %}
+{% import "activity/_macros.html" as am with context %}
+{% block title %}{{ t("activity.scorecard.title") }}{% endblock %}
+{% block content %}
+<h1>{{ t("activity.alerts.title") }}</h1>
+{{ am.alerts_tabs(tab) }}
+
+{% set o = card.overall %}
+{% if o.scorable == 0 %}
+<div class="empty"><p class="empty-title">{{ t("activity.scorecard.empty") }}</p></div>
+{% else %}
+<div class="stats">
+  {% if o.enough and o.hit_rate is not none %}
+  {{ ui.stat(t("activity.scorecard.hit_rate"), pct(o.hit_rate, 0), t("activity.scorecard.interval", low=pct(o.interval_low, 0), high=pct(o.interval_high, 0))) }}
+  {% else %}
+  {{ ui.stat(t("activity.scorecard.hit_rate"), MISSING, t("activity.scorecard.too_few", decided=o.decided, min=card.min_count)) }}
+  {% endif %}
+  {{ ui.stat(t("activity.scorecard.decided"), o.decided, t("activity.scorecard.hits_note", count=o.hits)) }}
+  {{ ui.stat(t("activity.scorecard.inconclusive"), o.inconclusive) }}
+  {{ ui.stat(t("activity.scorecard.pending"), o.pending) }}
+  {% if o.brier is not none %}
+  <div class="stat"><span class="stat-label">{{ t("activity.scorecard.brier") }} {{ ui.hint(t("activity.scorecard.brier_hint")) }}</span><span class="stat-value">{{ num(o.brier, 3) }}</span><span class="stat-note">{{ t("activity.scorecard.brier_note", n=o.with_confidence) }}</span></div>
+  {% endif %}
+</div>
+<p class="muted small counts-line">
+  {{ t("activity.scorecard.not_scorable", count=card.not_scorable) }}
+  {% if card.collapsed_repeats %} · {{ t("activity.scorecard.collapsed", count=card.collapsed_repeats) }}{% endif %}
+  {% if card.orphan_outcomes %} · {{ t("activity.scorecard.orphans", count=card.orphan_outcomes) }}{% endif %}
+</p>
+
+<section class="block">
+  <h2>{{ t("activity.scorecard.by_agent") }}</h2>
+  {{ am.group_table(by_agent, t("activity.scorecard.col.agent"), card.min_count) }}
+  <h2 class="next-h">{{ t("activity.scorecard.by_kind") }}</h2>
+  {% if chart_rows %}{{ charts.bar_chart(chart_rows, t("activity.scorecard.chart_kind"), fmt="pct", digits=0, label_header=t("activity.scorecard.col.kind"), value_header=t("activity.scorecard.hit_rate")) }}{% endif %}
+  {{ am.group_table(by_kind, t("activity.scorecard.col.kind"), card.min_count) }}
+  <h2 class="next-h">{{ t("activity.scorecard.by_severity") }}</h2>
+  {{ am.group_table(by_severity, t("activity.scorecard.col.severity"), card.min_count) }}
+</section>
+
+{% set d = card.dropped_by_critic %}
+<section class="block" aria-labelledby="dropped-h">
+  <h2 id="dropped-h">{{ t("activity.scorecard.dropped") }} <span class="badge num">{{ d.scorable }}</span> {{ ui.hint(t("activity.scorecard.dropped_hint")) }}</h2>
+  {% if d.scorable %}
+  <div class="stats">
+    {% if d.enough and d.hit_rate is not none %}
+    {{ ui.stat(t("activity.scorecard.hit_rate"), pct(d.hit_rate, 0), t("activity.scorecard.interval", low=pct(d.interval_low, 0), high=pct(d.interval_high, 0))) }}
+    {% else %}
+    {{ ui.stat(t("activity.scorecard.hit_rate"), MISSING, t("activity.scorecard.too_few", decided=d.decided, min=card.min_count)) }}
+    {% endif %}
+    {{ ui.stat(t("activity.scorecard.decided"), d.decided, t("activity.scorecard.hits_note", count=d.hits)) }}
+    {{ ui.stat(t("activity.scorecard.pending"), d.pending) }}
+  </div>
+  {% endif %}
+</section>
+
+{% if has_confidence %}
+<section class="block">
+  <h2>{{ t("activity.scorecard.reliability") }}</h2>
+  <div class="table-wrap">
+  <table class="data">
+    <thead>
+      <tr>
+        <th scope="col">{{ t("activity.scorecard.col.stated") }}</th>
+        <th scope="col" class="num">{{ t("activity.scorecard.col.count") }}</th>
+        <th scope="col" class="num">{{ t("activity.scorecard.col.mean_confidence") }}</th>
+        <th scope="col">{{ t("activity.scorecard.hit_rate") }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for b in card.reliability %}
+      <tr>
+        <td>{{ pct(b.low, 0) }}–{{ pct(b.high, 0) }}</td>
+        <td class="num">{{ b.count }}</td>
+        <td class="num">{{ pct(b.mean_confidence, 0) }}</td>
+        <td>{% if b.hit_rate is not none %}<span class="num">{{ pct(b.hit_rate, 0) }}</span>{% elif b.count %}<span class="muted" title="{{ t('activity.scorecard.too_few_hint', min=card.min_count) }}">{{ t("activity.scorecard.too_few_short") }}</span>{% else %}<span class="muted">{{ MISSING }}</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+{% endif %}
+
+<section class="block" aria-labelledby="due-h">
+  <h2 id="due-h">{{ t("activity.scorecard.next_due") }}</h2>
+  {% if overdue_auto %}
+  <h3>{{ t("activity.scorecard.overdue_auto") }} <span class="badge num">{{ overdue_auto|length }}</span></h3>
+  <p class="muted small">{{ t("activity.scorecard.overdue_auto_note") }}</p>
+  <ul class="plain">
+    {% for f in overdue_auto[:5] %}<li><a href="/alerts/{{ f.id }}">{{ f.verification.statement }}</a> <span class="muted small">{{ date(f.due_date) }}</span></li>{% endfor %}
+  </ul>
+  {% if overdue_auto|length > 5 %}<p class="muted small">{{ t("activity.scorecard.more_due", count=overdue_auto|length - 5) }}</p>{% endif %}
+  {% endif %}
+  {% if overdue_manual %}
+  <h3>{{ t("activity.alerts.needs_mark") }} <span class="badge tone-warn num">{{ overdue_manual|length }}</span></h3>
+  <ul class="plain">
+    {% for f in overdue_manual[:5] %}<li><a href="/alerts/{{ f.id }}">{{ f.title }}</a> <span class="muted small">{{ date(f.due_date) }}</span></li>{% endfor %}
+  </ul>
+  {% if overdue_manual|length > 5 %}<p class="muted small">{{ t("activity.scorecard.more_due", count=overdue_manual|length - 5) }}</p>{% endif %}
+  {% endif %}
+  {% if next_due %}
+  {% if overdue_auto or overdue_manual %}<h3>{{ t("activity.scorecard.upcoming") }}</h3>{% endif %}
+  <div class="table-wrap">
+  <table class="data">
+    <thead><tr><th scope="col">{{ t("activity.scorecard.col.due") }}</th><th scope="col">{{ t("activity.scorecard.col.claim") }}</th></tr></thead>
+    <tbody>
+      {% for f in next_due %}
+      <tr><td><time datetime="{{ iso_date(f.due_date) }}">{{ date(f.due_date) }}</time></td><td><a href="/alerts/{{ f.id }}">{{ f.verification.statement }}</a></td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if next_due_total > next_due|length %}<p class="muted small">{{ t("activity.scorecard.more_due", count=next_due_total - next_due|length) }}</p>{% endif %}
+  {% elif not overdue_auto and not overdue_manual %}
+  <p class="muted">{{ t("activity.scorecard.nothing_due") }}</p>
+  {% endif %}
+</section>
+
+<section class="block">
+  <h2>{{ t("activity.scorecard.scored") }}</h2>
+  {% if scored %}
+  <div class="table-wrap">
+  <table class="data">
+    <thead>
+      <tr>
+        <th scope="col">{{ t("activity.scorecard.col.scored_at") }}</th>
+        <th scope="col">{{ t("activity.scorecard.col.predicted") }}</th>
+        <th scope="col">{{ t("activity.scorecard.col.outcome") }}</th>
+        <th scope="col">{{ t("activity.scorecard.col.happened") }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for f, oc in scored %}
+      <tr>
+        <td>{{ date(oc.scored_at) }}</td>
+        <td><a href="/alerts/{{ f.id }}">{{ f.verification.statement if f.verification else f.title }}</a>
+          <span class="muted small">· {{ t("common.finding_kind." ~ (f.kind|string)) }} · {{ t("activity.agent." ~ f.agent) if t.has("activity.agent." ~ f.agent) else f.agent }}</span></td>
+        <td>{{ am.outcome_badge(oc) }}{% if oc.scored_by == "user" %} <span class="muted small">{{ t("activity.alerts.by_user") }}</span>{% endif %}</td>
+        <td class="small">{{ oc.detail or MISSING }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if scored_total > scored|length %}<p class="muted small">{{ t("activity.scorecard.more_scored", count=scored_total - scored|length) }}</p>{% endif %}
+  {% else %}
+  <p class="muted">{{ t("activity.scorecard.none_scored") }}</p>
+  {% endif %}
+</section>
+{% endblock %}

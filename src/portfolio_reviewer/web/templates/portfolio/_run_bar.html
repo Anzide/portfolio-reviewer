@@ -1,0 +1,39 @@
+{#-
+  Page heading, which run is shown, and the run picker (a GET form, so an
+  earlier run can be bookmarked). Expects: heading, rv, facts, stale, run_options,
+  page_path. Alert and summary text is stored as written, so a review written
+  in the other interface language carries a pill naming its language.
+-#}
+{% import "macros/ui.html" as ui with context %}
+<div class="run-bar">
+  <h1>{{ heading }}</h1>
+  {% if rv.run %}
+  {% set st = rv.run.status|string %}
+  <p class="muted small run-meta">
+    {% if facts %}
+    <span>{{ t("portfolio.run.snapshot") }} <time datetime="{{ iso_date(facts.as_of) }}">{{ date(facts.as_of) }}</time></span>{% if stale %} {{ ui.flag_badge("stale") }}{% endif %}
+    <span>· {{ t("portfolio.run.reviewed") }} {{ datetime(facts.generated_at) }}</span>
+    {% else %}
+    <span>{{ t("portfolio.run.started") }} {{ datetime(rv.run.started_at) }}</span>
+    {% endif %}
+    <span>· {{ t("shell.jobs.run_kind." ~ (rv.run.kind|string)) }}</span>
+    {% if st == "partial" %}{{ ui.state_badge(t("shell.jobs.status.partial"), "warn") }}{% endif %}
+    {% if facts and facts.language != lang and t.has("portfolio.run.written_in." ~ facts.language) %}{{ ui.state_badge(t("portfolio.run.written_in." ~ facts.language), "muted") }}{% endif %}
+    {% if not rv.is_latest %}{{ ui.state_badge(t("portfolio.run.earlier"), "accent") }} <a href="{{ page_path }}">{{ t("portfolio.run.open_latest") }}</a>{% endif %}
+  </p>
+  {% if run_options|length > 1 %}
+  <form method="get" action="{{ page_path }}" class="form inline">
+    <label for="run-picker" class="small muted">{{ t("portfolio.run.picker") }}</label>
+    <select id="run-picker" name="run">
+      {% for opt in run_options %}
+      <option value="{{ opt.id }}"{% if opt.selected %} selected{% endif %}>{{ opt.label }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-small">{{ t("portfolio.run.open") }}</button>
+  </form>
+  {% endif %}
+  {% endif %}
+</div>
+{% if rv.run and facts is none %}
+<div class="notice notice-missing" role="note">{{ ui.flag_badge("missing") }} <span>{{ rv.facts_error }}</span></div>
+{% endif %}

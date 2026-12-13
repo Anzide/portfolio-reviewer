@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% import "macros/ui.html" as ui with context %}
+{% block title %}{{ t("activity.theses.edit_title", symbol=form.symbol) if thesis is not none else t("activity.theses.new_title") }}{% endblock %}
+{% block content %}
+{% set editing = thesis is not none %}
+<p class="small"><a href="{{ '/theses/' ~ thesis.id if editing else '/theses' }}">{{ t("activity.theses.back") }}</a></p>
+<h1>{{ t("activity.theses.edit_title", symbol=form.symbol) if editing else t("activity.theses.new_title") }}</h1>
+
+{#- problems: field name -> message; "" is about the thesis as a whole -#}
+{% macro field_error(name) -%}
+{% if problems.get(name) %}<p class="field-error" id="err-{{ name }}">{{ problems[name] }}</p>{% endif %}
+{%- endmacro %}
+{% macro invalid(name) -%}
+{% if problems.get(name) %} aria-invalid="true" aria-describedby="err-{{ name }}"{% endif %}
+{%- endmacro %}
+
+{% if problems %}
+<div class="notice notice-bad" role="alert">
+  {% if problems.get("") %}
+  <p><strong>{{ t("activity.theses.problems") }}</strong> {{ problems[""] }}</p>
+  {% endif %}
+  {% if problems|length > (1 if problems.get("") else 0) %}
+  <p>{{ t("activity.theses.problems_below") }}</p>
+  {% endif %}
+</div>
+{% endif %}
+
+<form method="post" action="{{ '/theses/' ~ thesis.id ~ '/edit' if editing else '/theses/new' }}" class="form block">
+  {{ ui.csrf_field() }}
+  <input type="hidden" name="rows" value="{{ form.conditions|length }}">
+
+  <div class="field">
+    <label for="th-symbol">{{ t("activity.theses.field.symbol") }}</label>
+    {% if editing %}
+    <input id="th-symbol" type="text" value="{{ form.symbol }}" disabled>
+    <input type="hidden" name="symbol" value="{{ form.symbol }}">
+    {% else %}
+    <input id="th-symbol" type="text" name="symbol" value="{{ form.symbol }}" required maxlength="16" autocomplete="off" placeholder="GOOG"{{ invalid("symbol") }}>
+    {% endif %}
+    {{ field_error("symbol") }}
+  </div>
+
+  <div class="field">
+    <label for="th-summary">{{ t("activity.theses.field.summary") }}</label>
+    <textarea id="th-summary" name="summary" rows="4" required{{ invalid("summary") }}>{{ form.summary }}</textarea>
+    {{ field_error("summary") }}
+  </div>
+
+  <div class="field">
+    <label for="th-pillars">{{ t("activity.theses.field.pillars") }}</label>
+    <textarea id="th-pillars" name="pillars" rows="4">{{ form.pillars }}</textarea>
+  </div>
+
+  <fieldset class="group">
+    <legend>{{ t("activity.theses.field.conditions") }} {{ ui.hint(t("activity.theses.field.conditions_hint")) }}</legend>
+    <div class="table-wrap">
+    <table class="data compact">
+      <thead>
+        <tr>
+          <th scope="col">{{ t("activity.theses.cond.kind") }}</th>
+          <th scope="col">{{ t("activity.theses.cond.metric") }}</th>
+          <th scope="col">{{ t("activity.theses.cond.comparator") }}</th>
+          <th scope="col">{{ t("activity.theses.cond.threshold") }}</th>
+          <th scope="col">{{ t("activity.theses.cond.benchmark") }}</th>
+          <th scope="col">{{ t("activity.theses.cond.description") }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in form.conditions %}
+        {% set p = "cond-" ~ loop.index0 ~ "-" %}
+        {% set row_error = problems.get("cond-" ~ loop.index0) %}
+        <tr{% if row_error %} class="is-invalid"{% endif %}>
+          <td>
+            {% if c.id %}<input type="hidden" name="{{ p }}id" value="{{ c.id }}">{% endif %}
+            <select name="{{ p }}kind" aria-label="{{ t('activity.theses.cond.kind') }} {{ loop.index }}">
+              {% for k in ("quant", "qualitative") %}<option value="{{ k }}"{% if c.kind == k %} selected{% endif %}>{{ t("activity.theses.cond.kind_" ~ k) }}</option>{% endfor %}
+            </select>
+          </td>
+          <td>
+            <select name="{{ p }}metric" aria-label="{{ t('activity.theses.cond.metric') }} {{ loop.index }}">
+              <option value="">{{ MISSING }}</option>
+              {% for m in metrics %}<option value="{{ m }}"{% if c.metric == m %} selected{% endif %}>{{ t("activity.theses.metric." ~ m) }}{% if m in fraction_metrics %} (%){% endif %}</option>{% endfor %}
+            </select>
+          </td>
+          <td>
+            <select name="{{ p }}comparator" class="num-input" aria-label="{{ t('activity.theses.cond.comparator') }} {{ loop.index }}">
+              <option value="">{{ MISSING }}</option>
+              {% for value, sign in comparators %}<option value="{{ value }}"{% if c.comparator == value %} selected{% endif %}>{{ sign }}</option>{% endfor %}
+            </select>
+          </td>
+          <td><input type="text" inputmode="decimal" class="num-input" name="{{ p }}threshold" value="{{ c.threshold }}" aria-label="{{ t('activity.theses.cond.threshold') }} {{ loop.index }}"></td>
+          <td><input type="text" class="num-input" name="{{ p }}benchmark" value="{{ c.benchmark }}" maxlength="16" placeholder="QQQ" aria-label="{{ t('activity.theses.cond.benchmark') }} {{ loop.index }}"></td>
+          <td><input type="text" name="{{ p }}description" value="{{ c.description }}" maxlength="1000" placeholder="{{ t('activity.theses.cond.description_placeholder') }}" aria-label="{{ t('activity.theses.cond.description') }} {{ loop.index }}"></td>
+        </tr>
+        {% if row_error %}
+        <tr class="row-error"><td colspan="6">{{ field_error("cond-" ~ loop.index0) }}</td></tr>
+        {% endif %}
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% if form.conditions|length < max_rows %}
+    <p><button type="submit" name="action" value="add_row" class="btn btn-small" formnovalidate>{{ t("activity.theses.cond.add_row") }}</button></p>
+    {% endif %}
+  </fieldset>
+
+  <div class="field">
+    <label for="th-horizon">{{ t("activity.theses.field.horizon") }}</label>
+    <input id="th-horizon" type="text" name="horizon" value="{{ form.horizon }}" maxlength="200" placeholder="{{ t('activity.theses.field.horizon_placeholder') }}">
+  </div>
+  <div class="field">
+    <label for="th-target">{{ t("activity.theses.field.target_weight") }}</label>
+    <div class="control"><input id="th-target" type="text" inputmode="decimal" class="num-input" name="target_weight" value="{{ form.target_weight }}"{{ invalid("target_weight") }}> <span class="unit">%</span></div>
+    {{ field_error("target_weight") }}
+  </div>
+  <div class="field">
+    <div class="field-head"><label for="th-start">{{ t("activity.theses.field.start_date") }}</label> {{ ui.hint(t("activity.theses.field.start_date_hint")) }}</div>
+    <input id="th-start" type="date" name="start_date" value="{{ form.start_date }}" required{{ invalid("start_date") }}>
+    {{ field_error("start_date") }}
+  </div>
+  <div class="field">
+    <label for="th-review">{{ t("activity.theses.field.review_by") }}</label>
+    <input id="th-review" type="date" name="review_by" value="{{ form.review_by }}"{{ invalid("review_by") }}>
+    {{ field_error("review_by") }}
+  </div>
+
+  <button type="submit" name="action" value="save" class="btn btn-primary">{{ t("activity.theses.save") }}</button>
+</form>
+{% endblock %}

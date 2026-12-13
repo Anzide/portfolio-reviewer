@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% import "macros/ui.html" as ui with context %}
+{% block title %}{{ t("portfolio.review.title") }}{% endblock %}
+
+{% macro card(f, actions=True) -%}
+{{ ui.finding_card(f, action_url=(action_url.replace("{id}", f.id) if actions and action_url else None), next="/" ~ rv.query, unconfirmed=view.unconfirmed) }}
+{%- endmacro %}
+
+{% block content %}
+{% set heading = t("portfolio.review.title") %}
+{% if rv.run is none %}
+{% include "portfolio/_no_run.html" %}
+{% if status and status.setup_todo %}
+<section class="block todo" aria-labelledby="todo-h">
+  <h2 id="todo-h">{{ t("portfolio.review.setup_left") }}</h2>
+  <ol>{% for step in status.setup_todo %}<li>{{ step }}</li>{% endfor %}</ol>
+  <p><a class="btn" href="/setup">{{ t("portfolio.review.open_setup") }}</a></p>
+</section>
+{% endif %}
+{% else %}
+{% include "portfolio/_run_bar.html" %}
+{% if status and status.setup_todo %}
+<details class="notice notice-warn todo">
+  <summary>{{ t("portfolio.review.setup_open", count=status.setup_todo|length) }}</summary>
+  <ol>{% for step in status.setup_todo %}<li>{{ step }}</li>{% endfor %}</ol>
+  <p><a href="/setup">{{ t("portfolio.review.open_setup") }}</a></p>
+</details>
+{% endif %}
+
+{# -- headline, summary, key figures --------------------------------------- #}
+<section class="block" aria-labelledby="summary-h">
+  {% if rv.report %}
+  {% set summary = view.summary %}
+  <h2 id="summary-h">{{ rv.report.headline }}</h2>
+  <div class="prose">{{ agent_md(summary.body, view.all_findings) }}</div>
+  {% if summary.by_code %}
+  <p class="small">{{ ui.state_badge(t("portfolio.review.written_by_code"), "muted") }}{% if summary.reason %} <span class="muted">{{ summary.reason }}</span>{% endif %}</p>
+  {% endif %}
+  {% else %}
+  <h2 id="summary-h">{{ t("portfolio.review.no_summary_title") }}</h2>
+  {% if rv.report_error %}<p class="notice notice-warn">{{ rv.report_error }}</p>{% endif %}
+  {% endif %}
+  {% if facts %}
+  {% set pf = facts.portfolio %}
+  <div class="stats">
+    {{ ui.stat(t("portfolio.figures.net_liquidation"), money(pf.net_liquidation, ccy)) }}
+    {{ ui.stat(t("portfolio.figures.change_since"), pct(pf.net_liquidation_change, 1, true),
+               t("portfolio.figures.since", date=date(pf.previous_as_of)) if pf.previous_as_of else t("portfolio.figures.no_previous")) }}
+    {{ ui.stat(t("portfolio.figures.cash"), money(pf.cash, ccy), t("portfolio.figures.of_nav", pct=pct(pf.cash_weight))) }}
+    {{ ui.stat(t("portfolio.figures.positions"), pf.positions|length) }}
+  </div>
+  {% endif %}
+</section>
+
+{# -- top alerts ------------------------------------------------------------ #}
+<section aria-labelledby="top-h">
+  <div class="pf-head">
+    <h2 id="top-h">{{ t("portfolio.review.top") }}</h2>
+    {% if view.top_source == "severity" and view.top %}{{ ui.state_badge(t("portfolio.review.top_by_severity"), "muted") }}{% endif %}
+  </div>
+  {% for f in view.top %}
+  {{ card(f) }}
+  {% else %}
+  <p class="muted">{{ t("portfolio.review.no_findings") }}</p>
+  {% endfor %}
+</section>
+
+{# -- the rest, in rows that open ------------------------------------------- #}
+{% if view.groups or view.closed or view.superseded or view.dropped %}
+<section aria-labelledby="more-h">
+  <h2 id="more-h">{{ t("portfolio.review.more") }}</h2>
+  {% for g in view.groups %}
+  <details class="option">
+    <summary>{{ t("common.finding_kind." ~ g.kind) }} <span class="badge num">{{ g.findings|length }}</span></summary>
+    {% for f in g.findings %}{{ card(f) }}{% endfor %}
+  </details>
+  {% endfor %}
+  {% if view.closed %}
+  <details class="option">
+    <summary>{{ t("portfolio.review.closed") }} <span class="badge num">{{ view.closed|length }}</span></summary>
+    {% for f in view.closed %}{{ card(f) }}{% endfor %}
+  </details>
+  {% endif %}
+  {% if view.superseded %}
+  <details class="option">
+    <summary>{{ t("portfolio.review.superseded") }} <span class="badge num">{{ view.superseded|length }}</span></summary>
+    {% for f in view.superseded %}{{ card(f, actions=False) }}{% endfor %}
+  </details>
+  {% endif %}
+  {% if view.dropped %}
+  <details class="option">
+    <summary>{{ t("portfolio.review.dropped") }} <span class="badge num">{{ view.dropped|length }}</span></summary>
+    {% for f in view.dropped %}{{ card(f, actions=False) }}{% endfor %}
+  </details>
+  {% endif %}
+</section>
+{% endif %}
+
+{# -- run details, collapsed ------------------------------------------------- #}
+<section aria-labelledby="run-h">
+  <h2 id="run-h">{{ t("portfolio.review.run_details") }}</h2>
+
+  <details class="option">
+    <summary>{{ t("portfolio.review.agents") }} <span class="badge num">{{ view.agents|length }}</span></summary>
+    {% if rv.report and rv.report.critic_same_vendor %}
+    <p class="notice notice-warn">{{ t("portfolio.review.critic_same_vendor") }}</p>
+    {% endif %}
+    {% if view.agents %}
+    <div class="table-wrap">
+    <table class="data compact">
+      <thead><tr>
+        <th scope="col">{{ t("portfolio.review.col.agent") }}</th>
+        <th scope="col">{{ t("portfolio.review.col.backend") }}</th>
+        <th scope="col" class="num">{{ t("portfolio.review.col.calls_ok") }}</th>
+        <th scope="col" class="num">{{ t("portfolio.review.col.calls_failed") }}</th>
+        <th scope="col">{{ t("portfolio.review.col.errors") }}</th>
+      </tr></thead>
+      <tbody>
+        {% for a in view.agents %}
+        <tr>
+          <td>{{ t("activity.agent." ~ a.agent) if t.has("activity.agent." ~ a.agent) else a.agent }}</td>
+          <td>{{ a.backends|join(", ") if a.backends else MISSING }}</td>
+          <td class="num">{{ a.ok }}</td>
+          <td class="num{% if a.failed %} neg{% endif %}">{{ a.failed }}</td>
+          <td>{{ a.errors|join("; ") if a.errors else MISSING }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% else %}
+    <p class="muted">{{ t("portfolio.review.no_agents") }}</p>
+    {% endif %}
+    <p class="muted small">{{ t("portfolio.review.rules_findings", count=view.rules_count) }}</p>
+  </details>
+
+  <details class="option"{% if view.failures %} open{% endif %}>
+    <summary>{{ t("portfolio.review.problems") }} <span class="badge num{% if view.failures %} tone-bad{% endif %}">{{ view.failures|length }}</span></summary>
+    {% if view.failures %}
+    <ul class="plain">
+      {% for p in view.failures %}
+      <li>
+        {{ ui.state_badge(t("portfolio.review.where." ~ p.where), "bad" if p.where in ("run", "agent") else "warn") }}
+        {% if p.name %}<strong>{% if p.where == "stage" and t.has("shell.jobs.stage." ~ p.name) %}{{ t("shell.jobs.stage." ~ p.name) }}{% elif p.where == "section" and t.has("common.section." ~ p.name) %}{{ t("common.section." ~ p.name) }}{% elif p.where == "agent" and t.has("activity.agent." ~ p.name) %}{{ t("activity.agent." ~ p.name) }}{% else %}{{ p.name }}{% endif %}</strong>:{% endif %}
+        {{ p.message }}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted">{{ t("portfolio.review.no_problems") }}</p>
+    {% endif %}
+  </details>
+
+  <details class="option">
+    <summary>{{ t("portfolio.review.data_notes") }} <span class="badge num">{{ facts.data_notes|length if facts else 0 }}</span></summary>
+    {% if facts and facts.data_notes %}
+    <ul>{% for note in facts.data_notes %}<li>{{ note }}</li>{% endfor %}</ul>
+    {% else %}
+    <p class="muted">{{ t("portfolio.review.no_data_notes") }}</p>
+    {% endif %}
+    {% if facts and facts.calibration_note %}
+    <h4>{{ t("portfolio.review.calibration") }}</h4>
+    <div class="prose">{{ md(facts.calibration_note) }}</div>
+    {% endif %}
+  </details>
+</section>
+{% endif %}
+{% endblock %}

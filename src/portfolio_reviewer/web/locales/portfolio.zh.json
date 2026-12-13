@@ -1,0 +1,470 @@
+{
+  "portfolio": {
+    "tabs": {
+      "label": "分区",
+      "holdings": "持仓",
+      "housekeeping": "账户事务",
+      "risk": "风险",
+      "hedges": "对冲"
+    },
+    "run": {
+      "snapshot": "持仓日期",
+      "reviewed": "复盘于",
+      "started": "开始于",
+      "earlier": "较早的复盘",
+      "open_latest": "打开最新",
+      "picker": "复盘",
+      "open": "打开",
+      "option": "{kind}，{when}（持仓 {as_of}）",
+      "no_facts": "这次复盘没有保存数据。",
+      "facts_unreadable": "无法读取这次复盘的数据（{detail}）。",
+      "report_unreadable": "无法读取这次复盘的摘要（{detail}）。",
+      "section_unreadable": "由其他版本保存，无法读取（{detail}）。",
+      "written_in": {
+        "en": "以英文撰写",
+        "zh": "以中文撰写"
+      }
+    },
+    "empty": {
+      "no_run": "还没有复盘"
+    },
+    "figures": {
+      "net_liquidation": "净清算价值",
+      "change_since": "价值变化",
+      "since": "自 {date} 起",
+      "no_previous": "没有更早的快照",
+      "cash": "现金",
+      "of_nav": "占净清算价值 {pct}",
+      "positions": "持仓数"
+    },
+    "review": {
+      "title": "复盘",
+      "setup_left": "尚未完成的设置",
+      "open_setup": "打开设置向导",
+      "no_summary_title": "没有文字摘要",
+      "top": "重点提醒",
+      "top_by_severity": "按严重程度排序",
+      "no_findings": "没有提醒",
+      "more": "其他提醒",
+      "closed": "已知悉和已忽略",
+      "dropped": "被复核否决",
+      "run_details": "复盘详情",
+      "agents": "agent 与模型后端",
+      "critic_same_vendor": "复核与 agent 使用了同一厂商的模型。",
+      "col": {
+        "agent": "agent",
+        "backend": "模型后端",
+        "calls_ok": "成功调用",
+        "calls_failed": "失败调用",
+        "errors": "错误"
+      },
+      "no_agents": "没有调用 agent",
+      "rules_findings": "规则检查：{count} 条提醒",
+      "rules_findings_one": "规则检查：{count} 条提醒",
+      "problems": "问题",
+      "where": {
+        "run": "复盘",
+        "stage": "步骤",
+        "agent": "agent",
+        "section": "数据部分"
+      },
+      "no_problems": "所有步骤均已完成",
+      "data_notes": "数据说明",
+      "no_data_notes": "没有数据说明",
+      "calibration": "以往提醒的事后回看",
+      "written_by_code": "由代码撰写",
+      "setup_open": "还有 {count} 项设置未完成",
+      "setup_open_one": "还有 {count} 项设置未完成",
+      "superseded": "已被之后的复盘取代"
+    },
+    "holdings": {
+      "title": "持仓",
+      "positions": "持仓明细",
+      "changes_since": "自 {date} 以来的变化",
+      "col": {
+        "symbol": "代码",
+        "weight": "权重",
+        "value": "市值（{ccy}）",
+        "cost": "成本（{ccy}）",
+        "unrealized": "未实现盈亏（{ccy}）",
+        "return_1d": "1 日",
+        "return_1m": "1 个月",
+        "sector": "行业",
+        "thesis": "投资逻辑",
+        "change": "变化"
+      },
+      "window_1d": "截至 {date} 的最近一日收益",
+      "window_1m": "截至 {date} 的最近 21 个交易日收益",
+      "option_on": "{symbol} 的期权",
+      "thesis_yes": "已记录",
+      "thesis_no": "未记录",
+      "no_positions": "快照中没有持仓",
+      "closed": "上次快照以来已平仓"
+    },
+    "asset_class": {
+      "equity": "股票类",
+      "fixed_income": "固定收益",
+      "cash_like": "类现金",
+      "commodity": "大宗商品",
+      "real_estate": "房地产",
+      "crypto": "加密资产",
+      "multi_asset": "多资产",
+      "other": "其他",
+      "stock": "股票",
+      "etf": "ETF",
+      "option": "期权",
+      "future": "期货",
+      "bond": "债券",
+      "fund": "基金",
+      "cash": "现金",
+      "treasury_bills": "短期国债",
+      "commodity_gold": "黄金",
+      "commodity_silver": "白银"
+    },
+    "change": {
+      "opened": "新建仓",
+      "closed": "已平仓",
+      "increased": "加仓",
+      "reduced": "减仓"
+    },
+    "exposure": {
+      "title": "敞口",
+      "gross_leverage": "总杠杆",
+      "net_leverage": "净杠杆",
+      "cash_equivalents": "现金及等价物",
+      "margin_debt": "融资负债",
+      "reconciliation_gap": "与净清算价值的未解释差额",
+      "dimension": {
+        "asset_class": "按资产类别",
+        "sector": "按行业",
+        "country": "按国家",
+        "currency": "按货币"
+      },
+      "bucket": "分组",
+      "weight": "占净清算价值",
+      "unclassified_note": "未分类 {unclassified} · 未穿透的基金 {unattributed}",
+      "others": "其余 {count} 个较小分组",
+      "others_one": "其余 {count} 个较小分组",
+      "issues": "数据标记",
+      "affects": "涉及净清算价值的 {weight}",
+      "method_notes": "方法说明"
+    },
+    "concentration": {
+      "title": "集中度",
+      "level": {
+        "holding": "按持仓",
+        "issuer": "按发行人（穿透基金）"
+      },
+      "lower_bound": "实际可能更高：部分基金成分未列出名称。",
+      "excluded": "未计入 {weight}（没有成分数据的基金：{symbols}）",
+      "lines": "{level}：最大的条目",
+      "col": {
+        "name": "名称",
+        "weight": "权重",
+        "share": "占已列名称",
+        "direct": "直接持有（{ccy}）",
+        "look_through": "通过基金（{ccy}）",
+        "level": "口径",
+        "largest": "最大",
+        "top5": "前 5 名",
+        "effective_n": "有效持仓数",
+        "data": "数据"
+      }
+    },
+    "funds": {
+      "title": "基金穿透覆盖情况",
+      "col": {
+        "fund": "基金",
+        "weight": "权重",
+        "status": "穿透",
+        "coverage": "覆盖",
+        "holdings": "成分数",
+        "as_of": "成分日期",
+        "flags": "数据"
+      },
+      "status": {
+        "full": "完整",
+        "partial": "部分",
+        "missing": "无数据",
+        "cash_like": "类现金",
+        "leveraged": "杠杆基金，未穿透"
+      },
+      "none": "没有基金",
+      "single_asset": "单一资产，无需穿透"
+    },
+    "options": {
+      "title": "期权",
+      "delta_exposure": "Delta 调整后敞口",
+      "short_notional": "卖出期权名义金额",
+      "nearest_expiry": "最近到期日",
+      "days": "{n} 天",
+      "not_evaluated": "未评估",
+      "lines": "期权持仓",
+      "col": {
+        "contract": "合约",
+        "quantity": "合约数",
+        "delta": "Delta",
+        "delta_notional": "Delta 名义金额（{ccy}）",
+        "vol": "波动率",
+        "status": "状态"
+      },
+      "right": {
+        "call": "看涨",
+        "put": "看跌"
+      },
+      "evaluated": "已评估",
+      "reason": {
+        "terms_missing": "缺少合约条款。",
+        "no_spot": "没有标的价格。",
+        "no_vol": "没有可用的波动率。"
+      },
+      "none": "没有期权"
+    },
+    "housekeeping": {
+      "title": "账户事务",
+      "checked": "运行了 {count} 项规则检查",
+      "checked_one": "运行了 {count} 项规则检查",
+      "deadline": "请在 {date} 前处理",
+      "tax_pro": "请与税务专业人士确认",
+      "nothing_found": "没有需要处理的事项",
+      "not_evaluated": "未能评估的规则检查",
+      "not_evaluated_hint": "这些检查无法得出判断，没有提醒不代表没有问题。",
+      "all_evaluated": "所有规则检查均已评估",
+      "col": {
+        "check": "规则检查",
+        "why": "原因",
+        "reason": "说明"
+      },
+      "reason": {
+        "tax_profile": "当前税务身份下不适用",
+        "missing_data": "缺少数据",
+        "not_applicable": "不适用",
+        "error": "规则检查出错"
+      }
+    },
+    "risk": {
+      "title": "风险",
+      "portfolio": "组合风险",
+      "window": "日收益区间 {start} 至 {end}（{rows} 天）",
+      "volatility": "波动率",
+      "per_year": "年化",
+      "monthly_move": "典型的单月波动",
+      "beta": "相对 {benchmark} 的 beta",
+      "beta_money": "相当于 {amount} 的 {benchmark}",
+      "diversification": "分散化比率",
+      "diversification_hint": "1 表示没有分散，越高越分散",
+      "coverage": "计入风险指标",
+      "coverage_of": "总敞口为 {gross}",
+      "contributors": "风险贡献最大的持仓",
+      "all_positions": "其他所有持仓",
+      "col": {
+        "symbol": "代码",
+        "weight": "权重",
+        "risk_share": "风险占比",
+        "volatility": "波动率",
+        "beta": "Beta",
+        "estimate": "估算方式",
+        "members": "持仓",
+        "mean_corr": "平均相关系数"
+      },
+      "method": {
+        "sample": "使用自身历史",
+        "regression": "由 {anchor} 估算",
+        "proxy": "用 {anchor} 替代"
+      },
+      "clusters": "同涨同跌的持仓（相关系数 ≥ {threshold}）",
+      "no_clusters": "没有同涨同跌的持仓",
+      "related_groups": "走势相关的持仓（相关系数 ≥ {threshold}）",
+      "heatmap": "日收益相关系数",
+      "heatmap_note": "红色表示同向变动，蓝色表示反向变动",
+      "estimated_corr": "由相关序列估算：{symbols}",
+      "not_evaluated": "未计入风险指标",
+      "reason": {
+        "no_history": "没有价格历史",
+        "short_history": "只有 {obs} 天历史，不够",
+        "anchor_unavailable": "替代序列的历史太短"
+      },
+      "notes": "数据与方法说明",
+      "worst": "最差情景"
+    },
+    "factors": {
+      "title": "因子敞口",
+      "window": "日收益区间 {start} 至 {end}",
+      "col": {
+        "factor": "因子",
+        "exposure": "敞口",
+        "exposure_money": "敞口（{ccy}）",
+        "position": "持仓",
+        "betas": "Beta（t 统计量）",
+        "r2": "R 平方",
+        "resid_vol": "残差波动率",
+        "rows": "天数",
+        "method": "方法"
+      },
+      "covered": "覆盖总敞口 {gross} 中的 {covered}",
+      "no_portfolio": "无法计算组合层面的因子敞口。",
+      "detail": "各持仓的 beta、t 统计量、R 平方",
+      "method": {
+        "regression": "回归",
+        "is_factor": "本身就是因子",
+        "cash_like": "类现金，无 beta",
+        "proxy": "映射到 {proxy}",
+        "not_evaluated": "未评估"
+      },
+      "reason": {
+        "no_history": "没有价格历史",
+        "short_history": "历史太短",
+        "proxy_unavailable": "没有可用的替代品",
+        "market_factor_unavailable": "缺少市场因子",
+        "regression_failed": "回归失败"
+      },
+      "not_significant": "* 不显著（|t| 小于 2）。"
+    },
+    "scenarios": {
+      "title": "情景",
+      "hypothetical": "如果今天发生",
+      "mode_label": "其他因子如何变动",
+      "mode": {
+        "consistent": "其他因子联动",
+        "isolated": "仅受冲击因子"
+      },
+      "none_in_mode": "此模式下没有情景",
+      "historical": "如果历史在今天重演",
+      "col": {
+        "scenario": "情景",
+        "replay": "时期",
+        "pnl": "计算结果（{ccy}）",
+        "pnl_pct": "计算结果",
+        "vol_mult": "期权波动率",
+        "modelled": "模型估算占比",
+        "coverage": "覆盖",
+        "position": "持仓",
+        "weight": "权重",
+        "move": "变动",
+        "basis": "依据"
+      },
+      "refused": {
+        "mostly_modelled": "历史太短，无法重演",
+        "incomplete": "未能评估的部分太多",
+        "no_covariance": "没有因子协方差"
+      },
+      "refused_generic": "没有合计",
+      "unevaluated": "{share} 未评估",
+      "per_position": "各持仓明细（{count}）",
+      "factor_moves": "因子变动：",
+      "rate_shock": "10 年期收益率变动 {bp} 个基点，久期 {duration}",
+      "status": {
+        "observed": "自身价格",
+        "proxy": "前身产品价格",
+        "modelled": "模型估算",
+        "cash": "现金",
+        "not_evaluated": "未评估"
+      },
+      "reason": {
+        "no_betas": "没有因子 beta",
+        "factor_move_unavailable": "缺少某个因子的变动",
+        "market_factor_unavailable": "缺少市场因子",
+        "no_price_history": "没有价格历史",
+        "terms_missing": "缺少合约条款",
+        "no_spot": "没有标的价格",
+        "no_vol": "没有波动率",
+        "invalid_inputs": "输入不可用"
+      },
+      "option_vol": "波动率 ×{mult}",
+      "notes": "说明",
+      "implied": "由受冲击因子推算",
+      "full_coverage": "完整"
+    },
+    "hedges": {
+      "title": "对冲",
+      "not_advice": "仅为分析，不构成建议。",
+      "risk_free": "无风险利率 {rate}",
+      "no_rate": "没有无风险利率，期权价格按 0% 计算",
+      "disabled": "对冲分析已关闭",
+      "open_settings": "打开设置",
+      "none": "没有触发对冲",
+      "target_kind": {
+        "single": "单一持仓",
+        "sleeve": "自定义组合",
+        "cluster": "高相关组合",
+        "factor_group": "因子组合",
+        "portfolio": "整个组合"
+      },
+      "cooldown": "冷却期内",
+      "of_nav": "占净清算价值 {pct}",
+      "risk_share": "占风险 {pct}",
+      "why": "触发原因",
+      "trigger": {
+        "T1": "单一持仓权重 {value}，高于 {threshold}",
+        "T2": "组合权重 {value}，高于 {threshold}",
+        "T3": "组合风险占比 {value}，高于 {threshold}",
+        "T4": "压力情景下的计算亏损 {value}，高于 {threshold}",
+        "T5": "组合 beta {value}，高于 {threshold}"
+      },
+      "instrument": "对冲工具",
+      "effectiveness": "样本外对冲有效性",
+      "beta": "Beta",
+      "notional": "对冲名义金额",
+      "sizing": "{shares} 股或 {count} 张合约（覆盖 {coverage}）",
+      "sizing_one": "{shares} 股或 {count} 张合约（覆盖 {coverage}）",
+      "basis_risk": "基差风险",
+      "r2": "R 平方 {r2}",
+      "tracking_error": "年化跟踪误差 {te}",
+      "idio_share": "{pct} 的风险为其特有，无法对冲",
+      "beta_range": "滚动 beta 在 {low} 至 {high} 之间",
+      "beta_unstable": "Beta 不稳定。",
+      "runners_up": "也比较过：{symbols}",
+      "alternatives": "可选方案",
+      "horizon": "期限 {days} 天，期权到期日 {expiry}",
+      "horizon_no_expiry": "期限 {days} 天",
+      "col": {
+        "alternative": "方案",
+        "status": "状态",
+        "cost_today": "当前成本（{ccy}）",
+        "carry": "每年持有成本（{ccy}）",
+        "max_loss": "对冲部分最大亏损（{ccy}）",
+        "protection": "保护区间",
+        "capital": "所需资金（{ccy}）",
+        "scored": "评分日期",
+        "target": "对象",
+        "weight": "权重",
+        "result": "结果"
+      },
+      "alt_status": {
+        "available": "可用",
+        "over_budget": "超出成本上限",
+        "comparison_only": "仅供比较",
+        "excluded": "设置中已排除",
+        "refused": "已拒绝",
+        "not_evaluated": "未评估"
+      },
+      "tax_flag": "税务提示",
+      "unlimited": "无上限",
+      "no_bound": "不设限",
+      "removes_upside": "同时放弃上涨收益",
+      "upside_cap": "上涨收益封顶于 {price}",
+      "claim_frozen": "于 {date} 固定",
+      "checkpoints": "检查点：",
+      "band": "一个标准差的基差区间 {amount}",
+      "cost_if_not": "条件未发生时的成本：{amount}",
+      "overlap_title": "与所持基金的重叠",
+      "overlap": {
+        "likely_not_met": "重叠规则大概率不满足",
+        "may_be_met": "重叠规则可能满足",
+        "undetermined": "无法判断重叠",
+        "not_evaluated": "未评估重叠"
+      },
+      "not_evaluated": "未评估",
+      "all_evaluated": "全部已评估",
+      "other_targets": "已检查的其他对象",
+      "qualified": "已触发，未展示",
+      "not_qualified": "未触发",
+      "result_reason": "{result}：{reason}",
+      "notes": "说明",
+      "own_options": "没有能有效对冲的基金，方案使用该持仓自身的期权。",
+      "own_options_fund": "{symbol} 自身有挂牌期权，不另用其他基金对冲。",
+      "hedge_with": "对冲标的",
+      "disclaimer": "免责声明"
+    }
+  }
+}

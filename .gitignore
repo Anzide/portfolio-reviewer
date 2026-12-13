@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+dist/
+build/
+*.egg-info/
+.coverage
+htmlcov/
+
+# Local data: positions, prices, tokens. Never commit.
+/data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+.env
+.env.*
+!.env.example
+config.local.toml
+# App state when PFR_HOME points inside the checkout.
+/config.toml
+/ibkr_flex_guard.json
+/imports/
+/raw/
+/.portfolio-reviewer/
+.claude/settings.local.json
+*.swp
+*~
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/

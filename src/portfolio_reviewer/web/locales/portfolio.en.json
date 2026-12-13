@@ -1,0 +1,470 @@
+{
+  "portfolio": {
+    "tabs": {
+      "label": "Sections",
+      "holdings": "Holdings",
+      "housekeeping": "Housekeeping",
+      "risk": "Risk",
+      "hedges": "Hedges"
+    },
+    "run": {
+      "snapshot": "Holdings as of",
+      "reviewed": "reviewed",
+      "started": "Started",
+      "earlier": "Earlier review",
+      "open_latest": "Open latest",
+      "picker": "Review",
+      "open": "Open",
+      "option": "{kind}, {when} (holdings {as_of})",
+      "no_facts": "This review stored no facts.",
+      "facts_unreadable": "The facts of this review could not be read ({detail}).",
+      "report_unreadable": "The summary of this review could not be read ({detail}).",
+      "section_unreadable": "Stored by another version of the app and could not be read ({detail}).",
+      "written_in": {
+        "en": "Written in English",
+        "zh": "Written in Chinese"
+      }
+    },
+    "empty": {
+      "no_run": "No review yet"
+    },
+    "figures": {
+      "net_liquidation": "Net liquidation",
+      "change_since": "Change in value",
+      "since": "since {date}",
+      "no_previous": "No earlier snapshot",
+      "cash": "Cash",
+      "of_nav": "{pct} of net liquidation",
+      "positions": "Positions"
+    },
+    "review": {
+      "title": "Review",
+      "setup_left": "Setup left",
+      "open_setup": "Open setup",
+      "no_summary_title": "No written summary",
+      "top": "Top alerts",
+      "top_by_severity": "Sorted by severity",
+      "no_findings": "No alerts",
+      "more": "Other alerts",
+      "closed": "Acknowledged and dismissed",
+      "dropped": "Dropped by critic",
+      "run_details": "Run details",
+      "agents": "Agents and LLM backends",
+      "critic_same_vendor": "The critic ran on the same vendor as the agents.",
+      "col": {
+        "agent": "Agent",
+        "backend": "LLM backend",
+        "calls_ok": "Calls OK",
+        "calls_failed": "Calls failed",
+        "errors": "Errors"
+      },
+      "no_agents": "No agent ran",
+      "rules_findings": "Rule checks: {count} alerts",
+      "rules_findings_one": "Rule checks: {count} alert",
+      "problems": "Problems",
+      "where": {
+        "run": "Review",
+        "stage": "Step",
+        "agent": "Agent",
+        "section": "Section"
+      },
+      "no_problems": "Every step finished",
+      "data_notes": "Data notes",
+      "no_data_notes": "No data notes",
+      "calibration": "Look-back on earlier alerts",
+      "written_by_code": "Written by code",
+      "setup_open": "{count} setup steps open",
+      "setup_open_one": "{count} setup step open",
+      "superseded": "Replaced by a later review"
+    },
+    "holdings": {
+      "title": "Holdings",
+      "positions": "Positions",
+      "changes_since": "Changes since {date}",
+      "col": {
+        "symbol": "Symbol",
+        "weight": "Weight",
+        "value": "Value ({ccy})",
+        "cost": "Cost ({ccy})",
+        "unrealized": "Unrealised ({ccy})",
+        "return_1d": "1 day",
+        "return_1m": "1 month",
+        "sector": "Sector",
+        "thesis": "Thesis",
+        "change": "Change"
+      },
+      "window_1d": "Last daily return up to {date}",
+      "window_1m": "Return over the last 21 trading days up to {date}",
+      "option_on": "option on {symbol}",
+      "thesis_yes": "Recorded",
+      "thesis_no": "Not recorded",
+      "no_positions": "No positions in this snapshot",
+      "closed": "Closed since the last snapshot"
+    },
+    "asset_class": {
+      "equity": "Equity",
+      "fixed_income": "Fixed income",
+      "cash_like": "Cash-like",
+      "commodity": "Commodity",
+      "real_estate": "Real estate",
+      "crypto": "Crypto",
+      "multi_asset": "Multi-asset",
+      "other": "Other",
+      "stock": "Stock",
+      "etf": "ETF",
+      "option": "Option",
+      "future": "Future",
+      "bond": "Bond",
+      "fund": "Fund",
+      "cash": "Cash",
+      "treasury_bills": "Treasury bills",
+      "commodity_gold": "Gold",
+      "commodity_silver": "Silver"
+    },
+    "change": {
+      "opened": "Opened",
+      "closed": "Closed",
+      "increased": "Increased",
+      "reduced": "Reduced"
+    },
+    "exposure": {
+      "title": "Exposure",
+      "gross_leverage": "Gross leverage",
+      "net_leverage": "Net leverage",
+      "cash_equivalents": "Cash and equivalents",
+      "margin_debt": "Margin debt",
+      "reconciliation_gap": "Unexplained difference to net liquidation",
+      "dimension": {
+        "asset_class": "By asset class",
+        "sector": "By sector",
+        "country": "By country",
+        "currency": "By currency"
+      },
+      "bucket": "Group",
+      "weight": "Share of net liquidation",
+      "unclassified_note": "Unclassified {unclassified} · funds not looked through {unattributed}",
+      "others": "{count} smaller groups",
+      "others_one": "{count} smaller group",
+      "issues": "Data flags",
+      "affects": "affects {weight} of net liquidation",
+      "method_notes": "Method notes"
+    },
+    "concentration": {
+      "title": "Concentration",
+      "level": {
+        "holding": "By holding",
+        "issuer": "By issuer, looking through funds"
+      },
+      "lower_bound": "May be higher: some fund holdings are not named.",
+      "excluded": "{weight} left out (funds without holdings: {symbols})",
+      "lines": "{level}: largest lines",
+      "col": {
+        "name": "Name",
+        "weight": "Weight",
+        "share": "Share of names",
+        "direct": "Direct ({ccy})",
+        "look_through": "Through funds ({ccy})",
+        "level": "Level",
+        "largest": "Largest",
+        "top5": "Top 5",
+        "effective_n": "Effective number of names",
+        "data": "Data"
+      }
+    },
+    "funds": {
+      "title": "Fund look-through coverage",
+      "col": {
+        "fund": "Fund",
+        "weight": "Weight",
+        "status": "Look-through",
+        "coverage": "Covered",
+        "holdings": "Holdings",
+        "as_of": "Holdings date",
+        "flags": "Data"
+      },
+      "status": {
+        "full": "Full",
+        "partial": "Partial",
+        "missing": "Not available",
+        "cash_like": "Cash-like",
+        "leveraged": "Leveraged, not looked through"
+      },
+      "none": "No funds",
+      "single_asset": "Single asset, no look-through needed"
+    },
+    "options": {
+      "title": "Options",
+      "delta_exposure": "Delta-adjusted exposure",
+      "short_notional": "Short option notional",
+      "nearest_expiry": "Nearest expiry",
+      "days": "{n} days",
+      "not_evaluated": "Not evaluated",
+      "lines": "Option positions",
+      "col": {
+        "contract": "Contract",
+        "quantity": "Contracts",
+        "delta": "Delta",
+        "delta_notional": "Delta notional ({ccy})",
+        "vol": "Volatility",
+        "status": "Status"
+      },
+      "right": {
+        "call": "call",
+        "put": "put"
+      },
+      "evaluated": "Evaluated",
+      "reason": {
+        "terms_missing": "Contract terms are missing.",
+        "no_spot": "No price for the underlying.",
+        "no_vol": "No usable volatility."
+      },
+      "none": "No options"
+    },
+    "housekeeping": {
+      "title": "Housekeeping",
+      "checked": "{count} rule checks ran",
+      "checked_one": "{count} rule check ran",
+      "deadline": "Act by {date}",
+      "tax_pro": "Confirm with a tax professional",
+      "nothing_found": "Nothing to act on",
+      "not_evaluated": "Rule checks not evaluated",
+      "not_evaluated_hint": "These checks could not decide, so their silence is not an all-clear.",
+      "all_evaluated": "All rule checks evaluated",
+      "col": {
+        "check": "Rule check",
+        "why": "Why",
+        "reason": "Detail"
+      },
+      "reason": {
+        "tax_profile": "Off for this tax profile",
+        "missing_data": "Data missing",
+        "not_applicable": "Does not apply",
+        "error": "Rule check failed"
+      }
+    },
+    "risk": {
+      "title": "Risk",
+      "portfolio": "Portfolio risk",
+      "window": "Daily returns from {start} to {end} ({rows} days)",
+      "volatility": "Volatility",
+      "per_year": "per year",
+      "monthly_move": "Typical one-month move",
+      "beta": "Beta to {benchmark}",
+      "beta_money": "like {amount} of {benchmark}",
+      "diversification": "Diversification ratio",
+      "diversification_hint": "1 means none; higher is more",
+      "coverage": "In the risk numbers",
+      "coverage_of": "of {gross} gross exposure",
+      "contributors": "Largest risk contributors",
+      "all_positions": "All other positions",
+      "col": {
+        "symbol": "Symbol",
+        "weight": "Weight",
+        "risk_share": "Share of risk",
+        "volatility": "Volatility",
+        "beta": "Beta",
+        "estimate": "Estimate",
+        "members": "Positions",
+        "mean_corr": "Average correlation"
+      },
+      "method": {
+        "sample": "From its own history",
+        "regression": "Estimated from {anchor}",
+        "proxy": "Uses {anchor} as a stand-in"
+      },
+      "clusters": "Positions that move as one (correlation ≥ {threshold})",
+      "no_clusters": "No positions move as one",
+      "related_groups": "Related positions (correlation ≥ {threshold})",
+      "heatmap": "Correlation of daily returns",
+      "heatmap_note": "red = move together, blue = move apart",
+      "estimated_corr": "Estimated from a related series: {symbols}",
+      "not_evaluated": "Left out of the risk numbers",
+      "reason": {
+        "no_history": "no price history",
+        "short_history": "{obs} days of history, too few",
+        "anchor_unavailable": "its stand-in series has too little history"
+      },
+      "notes": "Data and method notes",
+      "worst": "Worst scenario"
+    },
+    "factors": {
+      "title": "Factor exposures",
+      "window": "Daily returns from {start} to {end}",
+      "col": {
+        "factor": "Factor",
+        "exposure": "Exposure",
+        "exposure_money": "Exposure ({ccy})",
+        "position": "Position",
+        "betas": "Betas (t-statistic)",
+        "r2": "R-squared",
+        "resid_vol": "Residual volatility",
+        "rows": "Days",
+        "method": "Method"
+      },
+      "covered": "Covers {covered} of {gross} gross exposure",
+      "no_portfolio": "No portfolio exposure could be computed.",
+      "detail": "Per position: betas, t-statistics, R-squared",
+      "method": {
+        "regression": "Regression",
+        "is_factor": "Is a factor itself",
+        "cash_like": "Cash-like, no betas",
+        "proxy": "Mapped to {proxy}",
+        "not_evaluated": "Not evaluated"
+      },
+      "reason": {
+        "no_history": "no price history",
+        "short_history": "history too short",
+        "proxy_unavailable": "no stand-in available",
+        "market_factor_unavailable": "market factor missing",
+        "regression_failed": "regression failed"
+      },
+      "not_significant": "* not significant (|t| below 2)."
+    },
+    "scenarios": {
+      "title": "Scenarios",
+      "hypothetical": "If it happened today",
+      "mode_label": "How other factors move",
+      "mode": {
+        "consistent": "Other factors follow",
+        "isolated": "Shocked factors only"
+      },
+      "none_in_mode": "No scenario in this mode",
+      "historical": "If history repeated today",
+      "col": {
+        "scenario": "Scenario",
+        "replay": "Period",
+        "pnl": "Computed result ({ccy})",
+        "pnl_pct": "Computed result",
+        "vol_mult": "Option volatility",
+        "modelled": "Modelled share",
+        "coverage": "Coverage",
+        "position": "Position",
+        "weight": "Weight",
+        "move": "Move",
+        "basis": "Basis"
+      },
+      "refused": {
+        "mostly_modelled": "Too little history to replay",
+        "incomplete": "Too much could not be evaluated",
+        "no_covariance": "No factor covariance"
+      },
+      "refused_generic": "No total",
+      "unevaluated": "{share} not evaluated",
+      "per_position": "Per position ({count})",
+      "factor_moves": "Factor moves:",
+      "rate_shock": "10-year yield {bp} bp, duration {duration}",
+      "status": {
+        "observed": "Own prices",
+        "proxy": "Predecessor prices",
+        "modelled": "Modelled",
+        "cash": "Cash",
+        "not_evaluated": "Not evaluated"
+      },
+      "reason": {
+        "no_betas": "no factor betas",
+        "factor_move_unavailable": "a factor move is missing",
+        "market_factor_unavailable": "market factor missing",
+        "no_price_history": "no price history",
+        "terms_missing": "contract terms missing",
+        "no_spot": "no underlying price",
+        "no_vol": "no volatility",
+        "invalid_inputs": "inputs not usable"
+      },
+      "option_vol": "volatility ×{mult}",
+      "notes": "Notes",
+      "implied": "Implied by the shocked factors",
+      "full_coverage": "Full"
+    },
+    "hedges": {
+      "title": "Hedges",
+      "not_advice": "Analysis, not advice.",
+      "risk_free": "Risk-free rate {rate}",
+      "no_rate": "No risk-free rate; option prices assume 0%",
+      "disabled": "Hedge analysis is off",
+      "open_settings": "Open settings",
+      "none": "No hedge triggered",
+      "target_kind": {
+        "single": "Single position",
+        "sleeve": "Your group",
+        "cluster": "Correlated group",
+        "factor_group": "Factor group",
+        "portfolio": "Whole portfolio"
+      },
+      "cooldown": "In cool-down",
+      "of_nav": "{pct} of net liquidation",
+      "risk_share": "{pct} of risk",
+      "why": "Triggered by",
+      "trigger": {
+        "T1": "Single position weight {value}, above {threshold}",
+        "T2": "Group weight {value}, above {threshold}",
+        "T3": "Share of portfolio risk {value}, above {threshold}",
+        "T4": "Computed loss in a stress scenario {value}, above {threshold}",
+        "T5": "Portfolio beta {value}, above {threshold}"
+      },
+      "instrument": "Hedge instrument",
+      "effectiveness": "Out-of-sample effectiveness",
+      "beta": "Beta",
+      "notional": "Hedge notional",
+      "sizing": "{shares} shares or {count} contracts ({coverage} covered)",
+      "sizing_one": "{shares} shares or {count} contract ({coverage} covered)",
+      "basis_risk": "Basis risk",
+      "r2": "R-squared {r2}",
+      "tracking_error": "tracking error {te} per year",
+      "idio_share": "{pct} of its risk is its own and cannot be hedged",
+      "beta_range": "rolling beta {low} to {high}",
+      "beta_unstable": "Beta has been unstable.",
+      "runners_up": "Also considered: {symbols}",
+      "alternatives": "Alternatives",
+      "horizon": "Horizon {days} days, options expiring {expiry}",
+      "horizon_no_expiry": "Horizon {days} days",
+      "col": {
+        "alternative": "Alternative",
+        "status": "Status",
+        "cost_today": "Cost today ({ccy})",
+        "carry": "Carry per year ({ccy})",
+        "max_loss": "Maximum loss of the hedge ({ccy})",
+        "protection": "Protected range",
+        "capital": "Capital needed ({ccy})",
+        "scored": "Scored on",
+        "target": "Target",
+        "weight": "Weight",
+        "result": "Result"
+      },
+      "alt_status": {
+        "available": "Available",
+        "over_budget": "Over cost limit",
+        "comparison_only": "Comparison only",
+        "excluded": "Excluded by settings",
+        "refused": "Refused",
+        "not_evaluated": "Not evaluated"
+      },
+      "tax_flag": "Tax flag",
+      "unlimited": "Unlimited",
+      "no_bound": "open",
+      "removes_upside": "also removes the upside",
+      "upside_cap": "upside capped at {price}",
+      "claim_frozen": "Frozen on {date}",
+      "checkpoints": "Checkpoints:",
+      "band": "One-sigma basis band {amount}",
+      "cost_if_not": "Cost if the condition is not met: {amount}",
+      "overlap_title": "Overlap with held funds",
+      "overlap": {
+        "likely_not_met": "Overlap rule likely not met",
+        "may_be_met": "Overlap rule may be met",
+        "undetermined": "Overlap could not be decided",
+        "not_evaluated": "Overlap not evaluated"
+      },
+      "not_evaluated": "Not evaluated",
+      "all_evaluated": "Everything was evaluated",
+      "other_targets": "Other targets checked",
+      "qualified": "Qualified, not shown",
+      "not_qualified": "Did not qualify",
+      "result_reason": "{result}: {reason}",
+      "notes": "Notes",
+      "own_options": "No fund hedges it well enough; the alternatives use its own options.",
+      "own_options_fund": "{symbol} has listed options of its own; no other fund is used as a hedge.",
+      "hedge_with": "Hedge with",
+      "disclaimer": "Disclaimer"
+    }
+  }
+}

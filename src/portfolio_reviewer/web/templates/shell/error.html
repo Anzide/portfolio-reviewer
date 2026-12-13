@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ t("shell.error." ~ reason ~ ".title") }}{% endblock %}
+{% block content %}
+<section class="error-page">
+  <p class="error-code num">{{ status }}</p>
+  <h1>{{ t("shell.error." ~ reason ~ ".title") }}</h1>
+  <p class="muted">{{ t("shell.error." ~ reason ~ ".text") }}</p>
+  {% if detail %}<pre class="error-detail">{{ detail }}</pre>{% endif %}
+  <p><a class="btn" href="/">{{ t("shell.error.home") }}</a></p>
+</section>
+{% endblock %}

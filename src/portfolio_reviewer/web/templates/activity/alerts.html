@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% import "macros/ui.html" as ui with context %}
+{% import "activity/_macros.html" as am with context %}
+{% block title %}{{ t("activity.alerts.title") }}{% endblock %}
+{% block content %}
+<h1>{{ t("activity.alerts.title") }}</h1>
+{{ am.alerts_tabs(tab) }}
+{{ am.done_notice("alerts", done) }}
+
+{% if any_findings %}
+<div class="filter-bar">
+  <nav class="seg seg-wrap" aria-label="{{ t('activity.filter.status') }}">
+    {% for c in status_choices %}
+    <a href="{{ c.url }}"{% if c.value == filter_status %} aria-current="page"{% endif %}>{{ t("activity.alerts.status_all") if c.value == "all" else t("common.finding_status." ~ c.value) }} <span class="seg-count num">{{ c.count }}</span></a>
+    {% endfor %}
+  </nav>
+  <form method="get" action="/alerts" class="form inline" aria-label="{{ t('activity.filter.label') }}">
+    <input type="hidden" name="status" value="{{ filter_status }}">
+    <label for="f-kind" class="visually-hidden">{{ t("activity.filter.kind") }}</label>
+    <select id="f-kind" name="kind">
+      <option value="">{{ t("activity.filter.all_kinds") }}</option>
+      {% for k in kinds %}<option value="{{ k }}"{% if k == filter_kind %} selected{% endif %}>{{ t("common.finding_kind." ~ k) }}</option>{% endfor %}
+    </select>
+    <label for="f-severity" class="visually-hidden">{{ t("activity.filter.severity") }}</label>
+    <select id="f-severity" name="severity">
+      <option value="">{{ t("activity.filter.all_severities") }}</option>
+      {% for s in severities %}<option value="{{ s }}"{% if s == filter_severity %} selected{% endif %}>{{ t("common.severity." ~ s) }}</option>{% endfor %}
+    </select>
+    <label for="f-holding" class="visually-hidden">{{ t("activity.filter.holding") }}</label>
+    <select id="f-holding" name="holding">
+      <option value="">{{ t("activity.filter.all_holdings") }}</option>
+      {% for h in holding_options %}<option value="{{ h }}"{% if h == filter_holding %} selected{% endif %}>{{ h }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="btn btn-small">{{ t("activity.filter.apply") }}</button>
+  </form>
+</div>
+{% endif %}
+
+{% if rows %}
+{% if shown < total %}<p class="muted small">{{ t("activity.alerts.count", shown=shown, total=total) }}</p>{% endif %}
+{% for row in rows %}
+{% set f = row.finding %}
+<article class="finding" id="finding-{{ f.id }}">
+  <header class="finding-head">
+    {{ ui.severity_badge(f.severity) }}
+    <h2 class="finding-title"><a href="/alerts/{{ f.id }}">{{ f.title }}</a></h2>
+    <span class="finding-meta">
+      {{ ui.state_badge(t("common.finding_status." ~ (f.status|string)), "muted" if (f.status|string) == "open" else "accent") }}
+      {% if f.tax_pro %}<span class="badge badge-tax" title="{{ t('common.finding.tax_hint') }}">{{ t("common.finding.tax") }}</span>{% endif %}
+      <span class="muted">{{ t("common.finding_kind." ~ (f.kind|string)) }}</span>
+      {% if row.symbols %}<span>{{ row.symbols|join(", ") }}</span>{% endif %}
+      <span class="muted">{{ date(f.created_at, short=true) }}</span>
+    </span>
+  </header>
+  {% if f.deadline %}
+  <p class="finding-check"><strong class="finding-deadline"><time datetime="{{ iso_date(f.deadline) }}">{{ t("common.finding.deadline", date=date(f.deadline)) }}</time></strong></p>
+  {% endif %}
+  <p class="finding-check">
+    {% if f.verification %}
+    {{ f.verification.statement }}
+    <span class="muted">· {{ t("activity.alerts.due", date=date(f.verification.due_date)) }}</span>
+    {% if row.outcome %} {{ am.outcome_badge(row.outcome) }}
+    {% elif row.manual %} {{ ui.state_badge(t("activity.alerts.needs_mark"), "warn") }}
+    {% endif %}
+    {% else %}
+    {{ ui.state_badge(t("activity.alerts.not_scorable"), "muted") }}
+    {% endif %}
+  </p>
+  <div class="finding-actions">
+    {{ am.status_forms(f, here) }}
+    {% if row.manual %}{{ am.manual_form(f, here) }}{% endif %}
+  </div>
+</article>
+{% endfor %}
+{% elif any_findings %}
+<div class="empty">
+  <p class="empty-title">{{ t("activity.alerts.none_filtered") }}</p>
+  <p><a class="btn" href="/alerts?status=all">{{ t("activity.alerts.show_all") }}</a></p>
+</div>
+{% else %}
+<div class="empty"><p class="empty-title">{{ t("activity.alerts.none") }}</p></div>
+{% endif %}
+{% endblock %}

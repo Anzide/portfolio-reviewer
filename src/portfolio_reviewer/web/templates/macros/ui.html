@@ -1,0 +1,229 @@
+{#-
+  General macros. Import with context:
+      {% import "macros/ui.html" as ui with context %}
+
+  csrf_field()
+      Hidden CSRF input; put it in every POST form.
+  hint(text)
+      A "?" that opens a short note. Only for what a label cannot say.
+  stat(label, value, note=None)
+      One key-figure tile; put several inside <div class="stats">.
+  severity_badge(severity)
+      critical / warning / watch / info (a Severity or its string value).
+  flag_badge(flag, hint=None)
+      A data-quality flag: missing, stale, partial, estimated, unadjusted,
+      unreliable, taxonomy_mismatch, not_evaluated, unverified. ``hint``
+      replaces the flag's standard tooltip.
+  state_badge(label, tone="muted")
+      A small status label; tone: ok, warn, bad, muted, accent.
+  checking(inline=False) / status_pending_marker(pending)
+      "Checking…" in a ``data-status-block`` while the status is not known
+      yet; the marker makes the page script fill the blocks in.
+  llm_check_form(next)
+      The "Check again" button for the LLM backends.
+  finding_card(finding, action_url=None, open=False, next=None, unconfirmed=None,
+               show_evidence=True, page_title=False)
+      A findings.models.Finding. Head row: severity, title, status (only
+      when not open), tax tag, kind, deadline, scoring date. Collapsed body:
+      text, suggested action, evidence rows (label, value, document link;
+      raw references are on the alert's detail page), verification
+      condition and window, critic note, source line. Agent text keeps only links to the alert's document
+      evidence. With action_url, adds forms that POST "status"
+      (acknowledged / dismissed / open) to that URL; ``next`` (a local path)
+      is sent along so the user comes back to the page the card is on. A
+      superseded alert has no forms. ``unconfirmed``: finding id -> cited
+      web pages the app could not confirm (``render.unconfirmed_pages``).
+      ``show_evidence=False`` leaves out the evidence rows (for a page that
+      lists them itself); ``page_title=True`` makes the title the page's h1.
+  data_table(columns, rows, caption=None, empty=None)
+      columns: list of dicts {key, label, kind="text"|"num"|"pct"|"money"|
+      "date", digits, currency, signed, unit}; rows: list of dicts (or objects).
+      Numeric kinds are right-aligned with tabular figures. A cell value of
+      None shows a dash.
+  empty_state(title, next_step=None, href=None, link_label=None)
+      A centred serif title, one short line, an optional button.
+  section_missing(section, section_errors)
+      A facts section that is None, with the reason from section_errors.
+      When the page sets ``no_price_source`` (neither the Yahoo
+      acknowledgement nor a Tiingo key) and the section needs price history,
+      it also says so and links to the setup step.
+  as_of(value, label=None)
+      "as of <date>" in a <time> element.
+-#}
+
+{# A "?" that opens a short note. Only for what a label cannot say. #}
+{% macro hint(text) -%}
+<details class="hint"><summary aria-label="{{ t('common.hint') }}">?</summary><div class="hint-body">{{ text }}</div></details>
+{%- endmacro %}
+
+{# One key figure: label, value, optional note. Put several in <div class="stats">. #}
+{% macro stat(label, value, note=None) -%}
+<div class="stat"><span class="stat-label">{{ label }}</span><span class="stat-value">{{ value }}</span>{% if note %}<span class="stat-note">{{ note }}</span>{% endif %}</div>
+{%- endmacro %}
+
+{% macro csrf_field() -%}
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+{%- endmacro %}
+
+{% macro severity_badge(severity) -%}
+{%- set s = severity|string -%}
+<span class="badge sev sev-{{ s }}">{{ t("common.severity." ~ s) }}</span>
+{%- endmacro %}
+
+{% macro flag_badge(flag, hint=None) -%}
+{%- set f = flag|string -%}
+{%- set title = hint or (t("common.flag_hint." ~ f) if t.has("common.flag_hint." ~ f) else "") -%}
+<span class="badge flag flag-{{ f }}"{% if title %} title="{{ title }}"{% endif %}>{{ t("common.flag." ~ f) if t.has("common.flag." ~ f) else f }}</span>
+{%- endmacro %}
+
+{# "Checking…" where a slow status check has not answered yet; the page
+   script replaces the enclosing ``data-status-block`` once it has. #}
+{% macro checking(inline=False) -%}
+{%- if inline -%}<span class="muted" role="status">{{ t("common.checking") }}</span>
+{%- else -%}<p class="muted" role="status">{{ t("common.checking") }}</p>{%- endif -%}
+{%- endmacro %}
+
+{% macro status_pending_marker(pending) -%}
+{% if pending %}<div hidden data-status-pending data-status-url="/status/state.json"></div>{% endif %}
+{%- endmacro %}
+
+{# "Check again" for the LLM backends; ``next`` is where to come back to. #}
+{% macro llm_check_form(next) -%}
+<form method="post" action="/setup/llm/check" class="form inline">
+  {{ csrf_field() }}
+  <input type="hidden" name="next" value="{{ next }}">
+  <button type="submit" class="btn btn-small">{{ t("shell.setup.llm.check_again") }}</button>
+</form>
+{%- endmacro %}
+
+{% macro state_badge(label, tone="muted") -%}
+<span class="badge tone-{{ tone }}">{{ label }}</span>
+{%- endmacro %}
+
+{% macro as_of(value, label=None) -%}
+<span class="asof">{{ label or t("common.as_of") }} <time datetime="{{ iso_date(value) }}">{{ date(value) }}</time></span>
+{%- endmacro %}
+
+{% macro finding_card(finding, action_url=None, open=False, next=None, unconfirmed=None, show_evidence=True, page_title=False) -%}
+{%- set f = finding -%}
+{%- set status = f.status|string -%}
+<article class="finding" id="finding-{{ f.id }}">
+  <header class="finding-head">
+    {{ severity_badge(f.severity) }}
+    {% set tag = "h1" if page_title else "h3" %}<{{ tag }} class="finding-title">{{ f.title }}</{{ tag }}>
+    <span class="finding-meta">
+      {% if status != "open" %}<span class="badge tone-{{ 'accent' if status == 'acknowledged' else 'muted' }}"{% if status == "superseded" %} title="{{ t('common.finding.superseded_note') }}"{% endif %}>{{ t("common.finding_status." ~ status) }}</span>{% endif %}
+      {% if f.tax_pro %}<span class="badge badge-tax" title="{{ t('common.finding.tax_hint') }}">{{ t("common.finding.tax") }}</span>{% endif %}
+      <span class="muted">{{ t("common.finding_kind." ~ (f.kind|string)) }}</span>
+      {% if f.deadline %}<strong class="finding-deadline"><time datetime="{{ iso_date(f.deadline) }}">{{ t("common.finding.deadline", date=date(f.deadline)) }}</time></strong>{% endif %}
+      {% if f.verification %}<span class="muted"><time datetime="{{ iso_date(f.verification.due_date) }}">{{ t("common.finding.check_on", date=date(f.verification.due_date)) }}</time></span>{% endif %}
+    </span>
+  </header>
+  <details class="finding-body"{% if open %} open{% endif %}>
+    <summary>{{ t("common.finding.details") }}</summary>
+    <div class="prose">{{ agent_md(f.body, f) }}</div>
+    {% if f.suggested_action %}
+    <h4>{{ t("common.finding.suggested_action") }}</h4>
+    <div class="prose">{{ agent_md(f.suggested_action, f) }}</div>
+    {% endif %}
+    {% if show_evidence and f.evidence %}
+    <h4>{{ t("common.finding.evidence") }}</h4>
+    <ul class="evidence">
+      {% for e in f.evidence %}
+      {% set url = safe_url(e.ref) if e.kind|string == "document" else None %}
+      <li>
+        <span class="ev-label">{{ fact_label(e.label) }}</span>
+        {% if e.value %}<span class="ev-value num">{{ fact_value(e.ref, e.value) if e.kind|string == "fact" else e.value }}</span>{% endif %}
+        {% if url %}<a class="ev-ref" href="{{ url }}" rel="noopener noreferrer" target="_blank">{{ t("common.finding.open_document") }}</a>{% endif %}
+        {% if e.resolved is false %}{{ flag_badge("unverified") }}
+        {% elif unconfirmed and e.ref in unconfirmed.get(f.id, ()) %}{{ state_badge(t("common.finding.unconfirmed_page"), "warn") }}{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if f.unverified_numbers %}
+    <p class="notice notice-warn">{{ t("common.finding.unverified_numbers", numbers=f.unverified_numbers|join(", ")) }}</p>
+    {% endif %}
+    {% if f.verification %}
+    <h4>{{ t("common.finding.verification") }}</h4>
+    <p>{{ f.verification.statement }}<br><span class="muted small num">{{ t("common.finding.window", start=date(f.verification.start_date), due=date(f.verification.due_date)) }}</span></p>
+    {% endif %}
+    {% if f.critic_note %}
+    <h4>{{ t("common.finding.critic_note") }}</h4>
+    <div class="prose">{{ agent_md(f.critic_note, f) }}</div>
+    {% endif %}
+    <p class="muted small">{{ t("common.finding.source", agent=(t("activity.agent." ~ f.agent) if t.has("activity.agent." ~ f.agent) else f.agent)) }}{% if f.backend %} · {{ f.backend }}{% endif %} · {{ datetime(f.created_at) }}</p>
+  </details>
+  {% if action_url and status != "superseded" %}
+  <div class="finding-actions">
+    {% for target in ("acknowledged", "dismissed", "open") if target != status %}
+    <form method="post" action="{{ action_url }}">
+      {{ csrf_field() }}
+      <input type="hidden" name="status" value="{{ target }}">
+      {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+      <button type="submit" class="btn btn-small">{{ t("common.finding.action." ~ target) }}</button>
+    </form>
+    {% endfor %}
+  </div>
+  {% endif %}
+</article>
+{%- endmacro %}
+
+{% macro cell(value, col) -%}
+{%- set kind = col.kind|default("text") -%}
+{%- if kind == "pct" -%}{{ pct(value, col.digits|default(1), col.signed|default(false)) }}
+{%- elif kind == "money" -%}{{ money(value, col.currency|default("USD"), col.digits|default(0), col.signed|default(false)) }}
+{%- elif kind == "num" -%}{{ num(value, col.digits|default(2), col.signed|default(false)) }}{% if col.unit is defined and col.unit and value is not none %} {{ col.unit }}{% endif %}
+{%- elif kind == "date" -%}{{ date(value) }}
+{%- else -%}{{ MISSING if value is none or value == "" else value }}
+{%- endif -%}
+{%- endmacro %}
+
+{% macro data_table(columns, rows, caption=None, empty=None) -%}
+{% if not rows %}
+<p class="muted">{{ empty or t("common.no_rows") }}</p>
+{% else %}
+<div class="table-wrap">
+<table class="data">
+  {% if caption %}<caption>{{ caption }}</caption>{% endif %}
+  <thead>
+    <tr>
+      {% for col in columns %}
+      <th scope="col"{% if col.kind|default("text") in ("num", "pct", "money") %} class="num"{% endif %}>{{ col.label }}</th>
+      {% endfor %}
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in rows %}
+    <tr>
+      {% for col in columns %}
+      {% set value = row[col.key] if row is mapping else row|attr(col.key) %}
+      <td{% if col.kind|default("text") in ("num", "pct", "money") %} class="num{% if col.signed|default(false) and value is number and value < 0 %} neg{% endif %}"{% endif %}>{{ cell(value, col) }}</td>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+{%- endmacro %}
+
+{% macro empty_state(title, next_step=None, href=None, link_label=None) -%}
+<div class="empty">
+  <p class="empty-title">{{ title }}</p>
+  {% if next_step %}<p class="empty-next">{{ next_step }}</p>{% endif %}
+  {% if href %}<p><a class="btn" href="{{ href }}">{{ link_label or t("common.go") }}</a></p>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro section_missing(section, section_errors) -%}
+{%- set reason = section_errors.get(section) if section_errors else None -%}
+<div class="notice notice-missing" role="note">
+  {{ flag_badge("missing") }}
+  <strong>{{ t("common.section_missing.title", section=(t("common.section." ~ section) if t.has("common.section." ~ section) else section)) }}</strong>
+  <span class="muted">{{ reason or t("common.section_missing.no_reason") }}</span>
+  {% if no_price_source is defined and no_price_source and section in ("risk", "factors", "scenarios", "hedging") %}
+  <span>{{ t("common.section_missing.no_price_source") }} <a href="/setup#yahoo">{{ t("common.section_missing.open_setup") }}</a></span>
+  {% endif %}
+</div>
+{%- endmacro %}

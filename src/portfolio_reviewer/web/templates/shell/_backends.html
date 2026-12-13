@@ -1,0 +1,30 @@
+{# LLM backend status table; expects ``backends`` (routes.shell.backend_rows). #}
+<div class="table-wrap">
+<table class="data">
+  <thead>
+    <tr>
+      <th scope="col">{{ t("shell.setup.llm.col.backend") }}</th>
+      <th scope="col">{{ t("shell.setup.llm.col.state") }}</th>
+      <th scope="col">{{ t("shell.setup.llm.col.use") }}</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for b in backends %}
+    <tr>
+      <th scope="row">{{ t("shell.settings.backend." ~ b.name) if t.has("shell.settings.backend." ~ b.name) else b.name }}
+        {% if b.version %}<span class="muted small num">{{ b.version }}</span>{% endif %}</th>
+      <td>
+        {{ ui.state_badge(t("shell.setup.llm.state." ~ b.state), "ok" if b.state == "ready" else ("accent" if b.state == "unchecked" else ("muted" if b.state == "unknown" else "warn"))) }}
+        {% if b.state != "ready" %}<span class="backend-note muted small">{{ b.detail or t("shell.setup.llm.todo." ~ b.state) }}</span>{% endif %}
+      </td>
+      <td>
+        {% if not b.enabled %}{{ t("shell.setup.llm.use.disabled") }}
+        {% elif b.usable %}{{ t("shell.setup.llm.use.in_chain") }}
+        {% elif b.in_chain %}{{ t("shell.setup.llm.use.skipped") }}
+        {% else %}{{ t("shell.setup.llm.use.not_in_chain") }}{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>

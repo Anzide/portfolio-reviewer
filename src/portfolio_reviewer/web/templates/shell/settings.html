@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% import "macros/ui.html" as ui with context %}
+{% block title %}{{ t("shell.settings.title") }}{% endblock %}
+
+{# A "?" beside the label, only where the catalogue has a hint for the field. #}
+{% macro hint(spec) -%}
+{% if t.has(spec.hint) %} {{ ui.hint(t(spec.hint)) }}{% endif %}
+{%- endmacro %}
+
+{% macro placeholder(spec) -%}
+{% if t.has(spec.placeholder) %} placeholder="{{ t(spec.placeholder) }}"{% endif %}
+{%- endmacro %}
+
+{% macro unit(name) -%}
+{%- set own = "shell.settings.unit." ~ name -%}
+<span class="unit">{{ t(own) if t.has(own) else t("common.unit." ~ name) }}</span>
+{%- endmacro %}
+
+{% macro input(f) -%}
+{%- set spec = f.spec -%}
+{%- set id = "f-" ~ spec.path|replace(".", "-") -%}
+{%- set described = ("err-" ~ id) if f.error else "" -%}
+<div class="field{% if spec.kind == 'bool' %} field-check{% endif %}">
+  {% if spec.kind == "bool" %}
+  <input type="checkbox" id="{{ id }}" name="{{ spec.path }}" value="1"{% if f.value %} checked{% endif %}>
+  <label for="{{ id }}">{{ t(spec.label) }}</label>{{ hint(spec) }}
+  {% else %}
+  <div class="field-head">
+    <label for="{{ id }}">{{ t(spec.label) }}</label>
+    {%- if spec.judgment %} <span class="badge tone-muted" title="{{ t('shell.settings.judgment_hint') }}">{{ t("shell.settings.judgment") }}</span>{% endif %}{{ hint(spec) }}
+  </div>
+  <span class="control">
+  {% if spec.kind == "select" %}
+    <select id="{{ id }}" name="{{ spec.path }}"{% if f.error %} aria-invalid="true" aria-describedby="{{ described }}"{% endif %}>
+      {% for option in spec.options %}
+      <option value="{{ option }}"{% if option == f.value %} selected{% endif %}>{{ t("shell.settings.option." ~ spec.option_labels ~ "." ~ (option or "default")) }}</option>
+      {% endfor %}
+    </select>
+  {% elif spec.kind == "secret" %}
+    <input type="password" id="{{ id }}" name="{{ spec.path }}" autocomplete="new-password" spellcheck="false"
+          {% if f.secret == 'env' %} disabled{% endif %}
+           {% if f.error %} aria-invalid="true" aria-describedby="{{ described }}"{% endif %}>
+    {{ ui.state_badge(t("shell.common.secret_" ~ f.secret), "ok" if f.secret != "unset" else "muted") }}
+    {% if f.secret == "set" %}
+    <label class="inline-check"><input type="checkbox" name="{{ spec.path }}__clear" value="1"> {{ t("shell.common.clear") }}</label>
+    {% endif %}
+  {% elif spec.kind == "time" %}
+    <input type="time" id="{{ id }}" name="{{ spec.path }}" value="{{ f.value }}"{% if f.error %} aria-invalid="true" aria-describedby="{{ described }}"{% endif %}>
+  {% elif spec.kind == "date" %}
+    <input type="date" id="{{ id }}" name="{{ spec.path }}" value="{{ f.value }}"{% if f.error %} aria-invalid="true" aria-describedby="{{ described }}"{% endif %}>
+  {% elif spec.kind == "mapping" %}
+    <textarea id="{{ id }}" name="{{ spec.path }}" rows="4" spellcheck="false"{{ placeholder(spec) }}{% if f.error %} aria-invalid="true" aria-describedby="{{ described }}"{% endif %}>{{ f.value }}</textarea>
+  {% elif spec.kind == "email" %}
+    <input type="email" id="{{ id }}" name="{{ spec.path }}" value="{{ f.value }}" autocomplete="email"{{ placeholder(spec) }}{% if f.error %} aria-invalid="true" aria-describedby="{{ described }}"{% endif %}>
+  {% else %}
+    <input type="text" id="{{ id }}" name="{{ spec.path }}" value="{{ f.value }}" spellcheck="false"{{ placeholder(spec) }}
+           {% if spec.kind in ("int", "float", "percent") %} inputmode="decimal" class="num-input"{% endif %}
+           {% if f.error %} aria-invalid="true" aria-describedby="{{ described }}"{% endif %}>
+  {% endif %}
+  {% if spec.unit %}{{ unit(spec.unit) }}{% endif %}
+  </span>
+  {% endif %}
+  {% if t.has(spec.help) %}<p class="help">{{ t(spec.help) }}</p>{% endif %}
+  {% if f.error %}<p class="field-error" id="{{ described }}" role="alert">{{ f.error }}</p>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro state_tone(state) -%}
+{{ "ok" if state == "ok" else ("bad" if state in ("error", "degraded") else ("warn" if state.startswith("needs_") else "muted")) }}
+{%- endmacro %}
+
+{% block content %}
+<h1>{{ t("shell.settings.title") }}</h1>
+{{ ui.status_pending_marker(status_pending) }}
+<p class="muted small">{{ t("shell.settings.file", path=config_path) }}</p>
+{% if env_overridden %}
+<p class="notice">{{ t("shell.settings.env_note", paths=env_overridden|join(", ")) }}</p>
+{% endif %}
+
+<nav class="subnav" aria-label="{{ t('shell.settings.title') }}">
+  {% for section in sections %}<a href="#{{ section.key }}">{{ t("shell.settings.section." ~ section.key) }}</a>{% endfor %}
+</nav>
+
+{% for section in sections %}
+<section class="block settings-section" id="{{ section.key }}">
+  <h2>{{ t("shell.settings.section." ~ section.key) }}</h2>
+  {% if saved == section.key %}<p class="notice notice-ok" role="status">{{ t("shell.common.saved") }}</p>{% endif %}
+  {% if error_section == section.key %}
+  <p class="notice notice-bad" role="alert">{{ t("shell.settings.has_errors") }}{% if general_errors %} {{ general_errors }}{% endif %}</p>
+  {% endif %}
+
+  <form method="post" action="/settings/{{ section.key }}" class="form" autocomplete="off" novalidate>
+    {{ ui.csrf_field() }}
+    {% set ns = namespace(group="") %}
+    {% for f in section.fields %}
+      {% if f.spec.group != ns.group %}
+        {% if ns.group %}</fieldset>{% endif %}
+        {% if f.spec.group %}<fieldset class="group"><legend>{{ t("shell.settings.backend." ~ f.spec.group) }}</legend>{% endif %}
+        {% set ns.group = f.spec.group %}
+      {% endif %}
+      {{ input(f) }}
+    {% endfor %}
+    {% if ns.group %}</fieldset>{% endif %}
+    <button type="submit" class="btn btn-primary">{{ t("shell.common.save") }}</button>
+  </form>
+
+  {% if section.key == "broker" %}
+  <div id="broker-notes" data-status-block>
+  {% if broker_notes %}
+  <h4>{{ t("shell.setup.broker.notes") }}</h4>
+  <ul class="plain small" aria-label="{{ t('shell.setup.broker.notes') }}">{% for n in broker_notes %}<li>{{ n }}</li>{% endfor %}</ul>
+  {% endif %}
+  </div>
+  <p><a class="btn btn-small" href="/setup#broker">{{ t("shell.settings.broker_setup_link") }}</a></p>
+  {% elif section.key == "llm" %}
+  <h3>{{ t("shell.settings.llm_status") }}</h3>
+  <div id="llm-status" data-status-block>
+  {% if status_pending %}{{ ui.checking() }}{% else %}{% include "shell/_backends.html" %}{% endif %}
+  </div>
+  {{ ui.llm_check_form("/settings#llm") }}
+  <h3>{{ t("shell.settings.agents") }} {{ ui.hint(t("shell.settings.agents_edit")) }}</h3>
+  {% if agents %}
+  <div class="table-wrap">
+  <table class="data compact">
+    <thead><tr><th scope="col">{{ t("shell.settings.agents_col.role") }}</th><th scope="col">{{ t("shell.settings.agents_col.chain") }}</th><th scope="col">{{ t("shell.settings.agents_col.model") }}</th><th scope="col">{{ t("shell.settings.agents_col.effort") }}</th></tr></thead>
+    <tbody>
+      {% for role, agent in agents.items() %}
+      <tr><td>{{ role }}</td><td>{{ agent.chain|join(", ") or t("shell.settings.agents_default") }}</td><td>{{ agent.model or t("shell.settings.agents_default") }}</td><td>{{ agent.effort or t("shell.settings.agents_default") }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">{{ t("shell.settings.agents_none") }}</p>
+  {% endif %}
+  {% elif section.key == "events" %}
+  <h3>{{ t("shell.settings.sources") }}</h3>
+  <div id="source-status" data-status-block>
+  {% if status_pending %}
+  {{ ui.checking() }}
+  {% elif sources %}
+  <div class="table-wrap">
+  <table class="data">
+    <thead><tr><th scope="col">{{ t("shell.settings.providers_col.name") }}</th><th scope="col">{{ t("shell.settings.providers_col.state") }}</th><th scope="col">{{ t("shell.settings.providers_col.detail") }}</th></tr></thead>
+    <tbody>
+      {% for s in sources %}
+      <tr>
+        <th scope="row">{{ s.label }}{% if s.label != s.name %} <code class="muted small">{{ s.name }}</code>{% endif %}</th>
+        <td>{{ ui.state_badge(s.state_text or t("shell.settings.state." ~ s.state), state_tone(s.state)) }}</td>
+        <td class="small">{{ s.message or MISSING }}{% if s.notice %}<br><span class="muted">{{ s.notice }}</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">{{ t("shell.settings.no_status") }}</p>
+  {% endif %}
+  </div>
+  {% elif section.key == "marketdata" %}
+  <h3>{{ t("shell.settings.providers") }}</h3>
+  <div id="provider-status" data-status-block>
+  {% if status_pending %}
+  {{ ui.checking() }}
+  {% elif providers %}
+  <div class="table-wrap">
+  <table class="data">
+    <thead><tr><th scope="col">{{ t("shell.settings.providers_col.name") }}</th><th scope="col">{{ t("shell.settings.providers_col.state") }}</th><th scope="col">{{ t("shell.settings.providers_col.data") }}</th><th scope="col">{{ t("shell.settings.providers_col.detail") }}</th></tr></thead>
+    <tbody>
+      {% for p in providers %}
+      <tr>
+        <th scope="row">{{ p.name }}</th>
+        <td>{{ ui.state_badge(t("shell.settings.state." ~ p.state), state_tone(p.state)) }}</td>
+        <td class="small">{{ p.capabilities|join(", ") }}</td>
+        <td class="small">{{ p.message }}{% if p.last_success_at %} <span class="muted">· {{ t("shell.settings.last_ok", time=datetime(p.last_success_at)) }}</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">{{ t("shell.settings.no_status") }}</p>
+  {% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endfor %}
+{% endblock %}

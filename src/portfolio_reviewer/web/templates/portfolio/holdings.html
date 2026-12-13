@@ -1,0 +1,243 @@
+{% extends "base.html" %}
+{% import "macros/ui.html" as ui with context %}
+{% import "macros/charts.html" as charts with context %}
+{% block title %}{{ t("portfolio.holdings.title") }}{% endblock %}
+{% block content %}
+{% set heading = t("portfolio.holdings.title") %}
+{% set tabs = [("holdings", "/holdings", "portfolio.tabs.holdings"), ("housekeeping", "/holdings/housekeeping", "portfolio.tabs.housekeeping")] %}
+{% if rv.run is none %}
+{% include "portfolio/_no_run.html" %}
+{% else %}
+{% include "portfolio/_run_bar.html" %}
+{% include "portfolio/_tabs.html" %}
+{% if facts %}
+{% set pf = facts.portfolio %}
+
+{# -- positions ------------------------------------------------------------- #}
+<section class="block" aria-labelledby="pos-h">
+  <h2 id="pos-h">{{ t("portfolio.holdings.positions") }}</h2>
+  <div class="stats">
+    {{ ui.stat(t("portfolio.figures.net_liquidation"), money(pf.net_liquidation, ccy), pf.account_label) }}
+    {{ ui.stat(t("portfolio.figures.cash"), money(pf.cash, ccy), t("portfolio.figures.of_nav", pct=pct(pf.cash_weight))) }}
+    {{ ui.stat(t("portfolio.figures.positions"), pf.positions|length,
+               t("portfolio.holdings.changes_since", date=date(pf.previous_as_of)) if pf.previous_as_of else t("portfolio.figures.no_previous")) }}
+  </div>
+  {% if view.rows %}
+  <div class="table-wrap">
+  <table class="data">
+    <thead>
+      <tr>
+        <th scope="col">{{ t("portfolio.holdings.col.symbol") }}</th>
+        <th scope="col" class="num">{{ t("portfolio.holdings.col.weight") }}</th>
+        <th scope="col" class="num">{{ t("portfolio.holdings.col.value", ccy=ccy) }}</th>
+        <th scope="col" class="num">{{ t("portfolio.holdings.col.cost", ccy=ccy) }}</th>
+        <th scope="col" class="num">{{ t("portfolio.holdings.col.unrealized", ccy=ccy) }}</th>
+        <th scope="col" class="num" title="{{ t('portfolio.holdings.window_1d', date=date(pf.as_of)) }}">{{ t("portfolio.holdings.col.return_1d") }}</th>
+        <th scope="col" class="num" title="{{ t('portfolio.holdings.window_1m', date=date(pf.as_of)) }}">{{ t("portfolio.holdings.col.return_1m") }}</th>
+        <th scope="col">{{ t("portfolio.holdings.col.sector") }}</th>
+        <th scope="col">{{ t("portfolio.holdings.col.thesis") }}</th>
+        <th scope="col">{{ t("portfolio.holdings.col.change") }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in view.rows %}
+      {% set p = row.p %}
+      <tr>
+        <th scope="row">
+          {{ p.key if p.is_option else p.symbol }}
+          {% if p.is_option %}<span class="muted small">{{ t("portfolio.holdings.option_on", symbol=p.symbol) }}{% if p.expiry %} · {{ date(p.expiry) }}{% endif %}</span>{% endif %}
+          {% if p.name %}<br><span class="muted small">{{ p.name }}</span>{% endif %}
+        </th>
+        <td class="num{% if p.weight < 0 %} neg{% endif %}">{{ pct(p.weight, 1) }}</td>
+        <td class="num">{{ money(p.market_value, ccy) }}</td>
+        <td class="num">{% if row.cost is none %}{{ ui.flag_badge("missing") }}{% else %}{{ money(row.cost, ccy) }}{% endif %}</td>
+        <td class="num{% if p.unrealized_pnl is not none and p.unrealized_pnl < 0 %} neg{% endif %}">
+          {% if p.unrealized_pnl is none %}{{ MISSING }}{% else %}{{ money(p.unrealized_pnl, ccy, 0, true) }}<br><span class="small">{{ pct(p.unrealized_pct, 1, true) }}</span>{% endif %}
+        </td>
+        <td class="num{% if p.return_1d is not none and p.return_1d < 0 %} neg{% endif %}">{% if p.return_1d is none %}{{ ui.flag_badge("missing") }}{% else %}{{ pct(p.return_1d, 1, true) }}{% endif %}</td>
+        <td class="num{% if p.return_1m is not none and p.return_1m < 0 %} neg{% endif %}">{% if p.return_1m is none %}{{ ui.flag_badge("missing") }}{% else %}{{ pct(p.return_1m, 1, true) }}{% endif %}</td>
+        <td>{% if not row.equity %}<span class="muted">{{ row.class_label }}</span>{% elif p.sector %}{{ p.sector }}{% else %}{{ ui.flag_badge("missing") }}{% endif %}</td>
+        <td>{% if p.has_thesis %}{{ ui.state_badge(t("portfolio.holdings.thesis_yes"), "ok") }}{% else %}<span class="muted">{{ t("portfolio.holdings.thesis_no") }}</span>{% endif %}</td>
+        <td>
+          {% if row.change %}
+          {{ ui.state_badge(t("portfolio.change." ~ (row.change.kind|string)), "accent") }}
+          <span class="muted small num">{{ num(row.change.quantity_before, 2) }} → {{ num(row.change.quantity_after, 2) }}</span>
+          {% else %}<span class="muted">{{ MISSING }}</span>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <div class="empty"><p class="empty-title">{{ t("portfolio.holdings.no_positions") }}</p></div>
+  {% endif %}
+  {% if view.closed %}
+  <h3>{{ t("portfolio.holdings.closed") }}</h3>
+  <ul class="plain">
+    {% for c in view.closed %}
+    <li>{{ ui.state_badge(t("portfolio.change." ~ (c.kind|string)), "muted") }} {{ c.symbol }} <span class="muted small num">{{ num(c.quantity_before, 2) }} → {{ num(c.quantity_after, 2) }}</span></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+
+{# -- exposure -------------------------------------------------------------- #}
+<section class="block" aria-labelledby="exp-h">
+  <h2 id="exp-h">{{ t("portfolio.exposure.title") }}</h2>
+  {% set ex = view.exposure %}
+  {% if ex is none %}
+  {{ ui.section_missing("exposure", section_errors) }}
+  {% else %}
+  <div class="stats">
+    {{ ui.stat(t("portfolio.exposure.gross_leverage"), num(ex.gross_leverage, 2) ~ "×", money(ex.gross_exposure_base, ccy)) }}
+    {{ ui.stat(t("portfolio.exposure.net_leverage"), num(ex.net_leverage, 2) ~ "×", money(ex.net_exposure_base, ccy)) }}
+    {{ ui.stat(t("portfolio.exposure.cash_equivalents"), pct(ex.cash_and_equivalents_weight), money(ex.cash_and_equivalents_base, ccy)) }}
+    {% if ex.margin_debt_base %}{{ ui.stat(t("portfolio.exposure.margin_debt"), money(ex.margin_debt_base, ccy)) }}{% endif %}
+    {% if ex.reconciliation_gap_base|abs > ex.params.reconcile_tolerance * ex.net_liquidation %}
+    <div class="stat"><span class="stat-label">{{ t("portfolio.exposure.reconciliation_gap") }} {{ ui.flag_badge("partial") }}</span><span class="stat-value">{{ money(ex.reconciliation_gap_base, ccy, 0, true) }}</span></div>
+    {% endif %}
+  </div>
+
+  {% for c in view.charts %}
+  {% set b = c.breakdown %}
+  {% set note = t("portfolio.exposure.unclassified_note", unclassified=pct(b.unclassified_weight), unattributed=pct(b.unattributed_weight)) %}
+  {{ charts.bar_chart(c.bars, t("portfolio.exposure.dimension." ~ c.dimension), "pct", 1, t("portfolio.exposure.bucket"), t("portfolio.exposure.weight"), note) }}
+  {% if b.taxonomies|length > 1 %}<p class="small">{{ ui.flag_badge("taxonomy_mismatch") }} {{ b.taxonomies|join(", ") }}</p>{% endif %}
+  {% endfor %}
+
+  <h3>{{ t("portfolio.concentration.title") }}</h3>
+  {% set levels = (ex.concentration_holding, ex.concentration_issuer) %}
+  <div class="table-wrap">
+  <table class="data compact">
+    <thead><tr>
+      <th scope="col">{{ t("portfolio.concentration.col.level") }}</th>
+      <th scope="col">{{ t("portfolio.concentration.col.largest") }}</th>
+      <th scope="col" class="num">{{ t("portfolio.concentration.col.top5") }}</th>
+      <th scope="col" class="num">{{ t("portfolio.concentration.col.effective_n") }}</th>
+      <th scope="col">{{ t("portfolio.concentration.col.data") }}</th>
+    </tr></thead>
+    <tbody>
+      {% for conc in levels %}
+      <tr>
+        <th scope="row">{{ t("portfolio.concentration.level." ~ conc.level) }}</th>
+        <td>{{ conc.largest_label or MISSING }} <span class="num">{{ pct(conc.largest_weight) }}</span></td>
+        <td class="num">{{ pct(conc.top5_weight) }}</td>
+        <td class="num">{{ num(conc.effective_n, 1) }}</td>
+        <td>
+          {% if conc.hhi_is_lower_bound %}{{ ui.flag_badge("estimated", t("portfolio.concentration.lower_bound")) }}{% endif %}
+          {% if conc.excluded_weight %}{{ ui.flag_badge("partial") }} <span class="muted small">{{ t("portfolio.concentration.excluded", weight=pct(conc.excluded_weight), symbols=conc.excluded_symbols|join(", ")) }}</span>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% for conc in levels %}
+  <details class="option">
+    <summary>{{ t("portfolio.concentration.lines", level=t("portfolio.concentration.level." ~ conc.level)) }} <span class="badge num">{{ conc.lines|length }}</span></summary>
+    {{ ui.data_table([
+      {"key": "label", "label": t("portfolio.concentration.col.name")},
+      {"key": "weight", "label": t("portfolio.concentration.col.weight"), "kind": "pct", "signed": true},
+      {"key": "share", "label": t("portfolio.concentration.col.share"), "kind": "pct"},
+      {"key": "direct_base", "label": t("portfolio.concentration.col.direct", ccy=ccy), "kind": "money", "currency": ccy},
+      {"key": "look_through_base", "label": t("portfolio.concentration.col.look_through", ccy=ccy), "kind": "money", "currency": ccy},
+    ], conc.lines) }}
+  </details>
+  {% endfor %}
+
+  <h3>{{ t("portfolio.funds.title") }}</h3>
+  {% if ex.funds %}
+  <div class="table-wrap">
+  <table class="data compact">
+    <thead><tr>
+      <th scope="col">{{ t("portfolio.funds.col.fund") }}</th>
+      <th scope="col" class="num">{{ t("portfolio.funds.col.weight") }}</th>
+      <th scope="col">{{ t("portfolio.funds.col.status") }}</th>
+      <th scope="col" class="num">{{ t("portfolio.funds.col.coverage") }}</th>
+      <th scope="col" class="num">{{ t("portfolio.funds.col.holdings") }}</th>
+      <th scope="col">{{ t("portfolio.funds.col.as_of") }}</th>
+      <th scope="col">{{ t("portfolio.funds.col.flags") }}</th>
+    </tr></thead>
+    <tbody>
+      {% for f in ex.funds %}
+      <tr>
+        <th scope="row">{{ f.symbol }}{% if f.leverage != 1 %} <span class="muted small">{{ num(f.leverage, 1) }}×</span>{% endif %}</th>
+        <td class="num">{{ pct(f.weight) }}</td>
+        {% if f.single_asset %}
+        <td colspan="4">{{ ui.state_badge(t("portfolio.funds.single_asset"), "ok") }}</td>
+        {% else %}
+        <td>{{ ui.state_badge(t("portfolio.funds.status." ~ f.status), {"full": "ok", "partial": "warn", "missing": "bad"}.get(f.status, "muted")) }}</td>
+        <td class="num">{{ pct(f.coverage, 0) }}</td>
+        <td class="num">{{ f.n_holdings }}</td>
+        <td>{{ date(f.holdings_as_of) }}{% if f.source %} <span class="muted small">{{ f.source }}</span>{% endif %}</td>
+        {% endif %}
+        <td>{% if f.stale and "stale" not in f.flags %}{{ ui.flag_badge("stale") }}{% endif %}{% for fl in f.flags %}{{ ui.flag_badge(fl) }} {% endfor %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">{{ t("portfolio.funds.none") }}</p>
+  {% endif %}
+
+  <h3>{{ t("portfolio.options.title") }}</h3>
+  {% set op = ex.options %}
+  {% if op.n_options %}
+  <div class="stats">
+    {{ ui.stat(t("portfolio.options.delta_exposure"), money(op.delta_adjusted_exposure_base, ccy, 0, true)) }}
+    {{ ui.stat(t("portfolio.options.short_notional"), money(op.short_option_notional_base, ccy)) }}
+    {{ ui.stat(t("portfolio.options.nearest_expiry"), date(op.nearest_expiry), t("portfolio.options.days", n=op.nearest_days_to_expiry) if op.nearest_days_to_expiry is not none else None) }}
+    {% if op.n_not_evaluated %}{{ ui.stat(t("portfolio.options.not_evaluated"), op.n_not_evaluated, t("portfolio.figures.of_nav", pct=pct(op.not_evaluated_weight))) }}{% endif %}
+  </div>
+  <details class="option">
+    <summary>{{ t("portfolio.options.lines") }} <span class="badge num">{{ op.lines|length }}</span></summary>
+    <div class="table-wrap">
+    <table class="data compact">
+      <thead><tr>
+        <th scope="col">{{ t("portfolio.options.col.contract") }}</th>
+        <th scope="col" class="num">{{ t("portfolio.options.col.quantity") }}</th>
+        <th scope="col" class="num">{{ t("portfolio.options.col.delta") }}</th>
+        <th scope="col" class="num">{{ t("portfolio.options.col.delta_notional", ccy=ccy) }}</th>
+        <th scope="col" class="num">{{ t("portfolio.options.col.vol") }}</th>
+        <th scope="col">{{ t("portfolio.options.col.status") }}</th>
+      </tr></thead>
+      <tbody>
+        {% for o in op.lines %}
+        <tr>
+          <th scope="row">{{ o.underlying }} {{ t("portfolio.options.right." ~ (o.right|string)) if o.right else "" }} {{ num(o.strike, 2) }} · {{ date(o.expiry) }}</th>
+          <td class="num">{{ num(o.quantity, 0, true) }}</td>
+          <td class="num">{{ num(o.delta, 2) }}</td>
+          <td class="num">{{ money(o.delta_notional_base, ccy, 0, true) }}</td>
+          <td class="num">{{ pct(o.vol, 0) }}{% if o.rate_assumed %} {{ ui.flag_badge("estimated") }}{% endif %}</td>
+          <td>{% if o.status == "evaluated" %}{{ ui.state_badge(t("portfolio.options.evaluated"), "ok") }}{% else %}{{ ui.flag_badge("not_evaluated") }} <span class="muted small">{{ t("portfolio.options.reason." ~ o.reason) if o.reason and t.has("portfolio.options.reason." ~ o.reason) else (o.reason or "") }}</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </details>
+  {% else %}
+  <p class="muted">{{ t("portfolio.options.none") }}</p>
+  {% endif %}
+
+  {% if ex.issues %}
+  <h3>{{ t("portfolio.exposure.issues") }}</h3>
+  <ul class="plain">
+    {% for issue in ex.issues %}
+    <li>{% if issue.flag %}{{ ui.flag_badge(issue.flag) }}{% endif %} {{ issue.message }}{% if issue.affected_weight is not none %} <span class="muted small num">({{ t("portfolio.exposure.affects", weight=pct(issue.affected_weight)) }})</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if ex.notes %}
+  <details class="option">
+    <summary>{{ t("portfolio.exposure.method_notes") }} <span class="badge num">{{ ex.notes|length }}</span></summary>
+    <ul>{% for n in ex.notes %}<li>{{ n }}</li>{% endfor %}</ul>
+  </details>
+  {% endif %}
+  {% endif %}
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

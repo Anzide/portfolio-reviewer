@@ -1,0 +1,340 @@
+{% extends "base.html" %}
+{% import "macros/ui.html" as ui with context %}
+{% import "macros/charts.html" as charts with context %}
+{% block title %}{{ t("portfolio.risk.title") }}{% endblock %}
+
+{% macro scenario_positions(result) -%}
+<details>
+  <summary>{{ t("portfolio.scenarios.per_position", count=result.positions|length) }}</summary>
+  {% if result.factor_moves %}
+  <p class="small">{{ t("portfolio.scenarios.factor_moves") }}
+    {% for m in result.factor_moves %}
+    <span class="num">{{ m.label }} {{ pct(m.move, 1, true) }}</span>{% if m.source == "implied" %} {{ ui.flag_badge("estimated", t("portfolio.scenarios.implied")) }}{% elif m.source == "unavailable" %} {{ ui.flag_badge("missing") }}{% endif %}{% if not loop.last %} · {% endif %}
+    {% endfor %}
+  </p>
+  {% endif %}
+  {% if result.rate_shock_bp is not none %}
+  <p class="small">{{ t("portfolio.scenarios.rate_shock", bp=num(result.rate_shock_bp, 0, true), duration=num(result.rates_duration, 2)) }}</p>
+  {% endif %}
+  <div class="table-wrap">
+  <table class="data compact">
+    <thead><tr>
+      <th scope="col">{{ t("portfolio.scenarios.col.position") }}</th>
+      <th scope="col" class="num">{{ t("portfolio.scenarios.col.weight") }}</th>
+      <th scope="col" class="num">{{ t("portfolio.scenarios.col.move") }}</th>
+      <th scope="col" class="num">{{ t("portfolio.scenarios.col.pnl", ccy=ccy) }}</th>
+      <th scope="col" class="num">{{ t("portfolio.scenarios.col.pnl_pct") }}</th>
+      <th scope="col">{{ t("portfolio.scenarios.col.basis") }}</th>
+    </tr></thead>
+    <tbody>
+      {% for p in result.positions %}
+      <tr>
+        <th scope="row">{{ p.key }}</th>
+        <td class="num">{{ pct(p.weight, 1, true) }}</td>
+        <td class="num">{{ pct(p.underlying_return, 1, true) }}</td>
+        <td class="num{% if p.pnl is not none and p.pnl < 0 %} neg{% endif %}">{{ money(p.pnl, ccy, 0, true) }}{% if p.band %} <span class="muted small">± {{ money(p.band, ccy) }}</span>{% endif %}</td>
+        <td class="num">{{ pct(p.pnl_pct, 2, true) }}</td>
+        <td>
+          {% if p.status == "not_evaluated" %}{{ ui.flag_badge("not_evaluated") }}{% elif p.status == "modelled" %}{{ ui.flag_badge("estimated") }}{% endif %}
+          <span class="small">{{ t("portfolio.scenarios.status." ~ p.status) }}{% if p.source %} ({{ p.source }}){% endif %}</span>
+          {% if p.reason %}<span class="muted small">{{ t("portfolio.scenarios.reason." ~ p.reason) }}</span>{% endif %}
+          {% if p.option %}<span class="muted small">{{ t("portfolio.scenarios.option_vol", mult=num(p.option.vol_multiplier, 2)) }}</span>{% if p.option.american_put_flag %} {{ ui.flag_badge("estimated") }}{% endif %}{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if result.notes %}<ul class="small">{% for n in result.notes %}<li>{{ n.message }}</li>{% endfor %}</ul>{% endif %}
+</details>
+{%- endmacro %}
+
+{% macro scenario_pnl(r) -%}
+{% if r.refused %}
+<td class="num" colspan="2">{{ ui.flag_badge("not_evaluated") }} <span class="small">{{ t("portfolio.scenarios.refused." ~ r.refusal_reason) if r.refusal_reason else t("portfolio.scenarios.refused_generic") }}</span></td>
+{% else %}
+<td class="num{% if r.pnl is not none and r.pnl < 0 %} neg{% endif %}">{{ money(r.pnl, ccy, 0, true) }}</td>
+<td class="num{% if r.pnl_pct is not none and r.pnl_pct < 0 %} neg{% endif %}">{{ pct(r.pnl_pct, 1, true) }}</td>
+{% endif %}
+{%- endmacro %}
+
+{% macro coverage_cell(r) -%}
+<td>{% if r.unevaluated_share > 0 %}{{ ui.flag_badge("partial") }} <span class="small">{{ t("portfolio.scenarios.unevaluated", share=pct(r.unevaluated_share)) }}</span>{% else %}<span class="muted">{{ t("portfolio.scenarios.full_coverage") }}</span>{% endif %}</td>
+{%- endmacro %}
+
+{% block content %}
+{% set heading = t("portfolio.risk.title") %}
+{% set tabs = [("risk", "/risk", "portfolio.tabs.risk"), ("hedges", "/risk/hedges", "portfolio.tabs.hedges")] %}
+{% if rv.run is none %}
+{% include "portfolio/_no_run.html" %}
+{% else %}
+{% include "portfolio/_run_bar.html" %}
+{% include "portfolio/_tabs.html" %}
+{% if facts %}
+{% set rk = view.risk %}
+{% set worst = view.worst %}
+
+{# -- portfolio risk --------------------------------------------------------- #}
+<section class="block" aria-labelledby="risk-h">
+  <h2 id="risk-h">{{ t("portfolio.risk.portfolio") }}</h2>
+  {% if rk is none %}
+  {{ ui.section_missing("risk", section_errors) }}
+  {% if worst %}<div class="stats">{{ ui.stat(t("portfolio.risk.worst"), pct(worst.pnl_pct, 1, true), worst.title) }}</div>{% endif %}
+  {% else %}
+  <p class="muted small">{{ t("portfolio.risk.window", start=date(rk.window_start), end=date(rk.window_end), rows=rk.sample_rows) }}</p>
+  <div class="stats">
+    {{ ui.stat(t("portfolio.risk.volatility"), pct(rk.volatility), t("portfolio.risk.per_year")) }}
+    {{ ui.stat(t("portfolio.risk.monthly_move"), "± " ~ pct(rk.typical_monthly_move), "± " ~ money(view.monthly_money, ccy)) }}
+    {{ ui.stat(t("portfolio.risk.beta", benchmark=rk.benchmark), num(rk.beta, 2), t("portfolio.risk.beta_money", amount=money(view.beta_money, ccy), benchmark=rk.benchmark)) }}
+    {{ ui.stat(t("portfolio.risk.diversification"), num(rk.diversification_ratio, 2), t("portfolio.risk.diversification_hint")) }}
+    {% if worst %}{{ ui.stat(t("portfolio.risk.worst"), pct(worst.pnl_pct, 1, true), worst.title) }}{% endif %}
+    <div class="stat"><span class="stat-label">{{ t("portfolio.risk.coverage") }}{% if rk.evaluated_gross_weight < rk.gross_weight - 0.0005 %} {{ ui.flag_badge("partial") }}{% endif %}</span><span class="stat-value">{{ pct(rk.evaluated_gross_weight) }}</span><span class="stat-note">{{ t("portfolio.risk.coverage_of", gross=pct(rk.gross_weight)) }}</span></div>
+  </div>
+
+  <h3>{{ t("portfolio.risk.contributors") }}</h3>
+  {% macro contributor_rows(rows) -%}
+  {% for p in rows %}
+  <tr>
+    <th scope="row">{{ p.symbol }}</th>
+    <td class="num">{{ pct(p.weight, 1, true) }}</td>
+    <td class="num">{{ pct(p.contribution_pct, 1, true) }}</td>
+    <td class="num">{{ pct(p.volatility, 0) }}</td>
+    <td class="num">{{ num(p.beta, 2) }}</td>
+    <td>{% if p.method != "sample" %}{{ ui.flag_badge("estimated") }} <span class="muted small">{{ t("portfolio.risk.method." ~ p.method, anchor=(p.anchor or MISSING)) }}</span>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  {%- endmacro %}
+  {% set head %}
+  <thead><tr>
+    <th scope="col">{{ t("portfolio.risk.col.symbol") }}</th>
+    <th scope="col" class="num">{{ t("portfolio.risk.col.weight") }}</th>
+    <th scope="col" class="num">{{ t("portfolio.risk.col.risk_share") }}</th>
+    <th scope="col" class="num">{{ t("portfolio.risk.col.volatility") }}</th>
+    <th scope="col" class="num">{{ t("portfolio.risk.col.beta") }}</th>
+    <th scope="col">{{ t("portfolio.risk.col.estimate") }}</th>
+  </tr></thead>
+  {% endset %}
+  {% if view.contributors %}
+  <div class="table-wrap"><table class="data compact">{{ head }}<tbody>{{ contributor_rows(view.contributors) }}</tbody></table></div>
+  {% if view.other_positions %}
+  <details class="option">
+    <summary>{{ t("portfolio.risk.all_positions") }} <span class="badge num">{{ view.other_positions|length }}</span></summary>
+    <div class="table-wrap"><table class="data compact">{{ head }}<tbody>{{ contributor_rows(view.other_positions) }}</tbody></table></div>
+  </details>
+  {% endif %}
+  {% else %}
+  <p class="muted">{{ t("common.no_rows") }}</p>
+  {% endif %}
+
+  {% macro group_table(groups) %}
+  <div class="table-wrap">
+  <table class="data compact">
+    <thead><tr>
+      <th scope="col">{{ t("portfolio.risk.col.members") }}</th>
+      <th scope="col" class="num">{{ t("portfolio.risk.col.weight") }}</th>
+      <th scope="col" class="num">{{ t("portfolio.risk.col.risk_share") }}</th>
+      <th scope="col" class="num">{{ t("portfolio.risk.col.mean_corr") }}</th>
+    </tr></thead>
+    <tbody>
+      {% for c in groups %}
+      <tr>
+        <th scope="row">{{ c.members|join(", ") }}</th>
+        <td class="num">{{ pct(c.weight, 1, true) }}</td>
+        <td class="num">{{ pct(c.risk_share, 1) }}</td>
+        <td class="num">{{ num(c.mean_correlation, 2) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endmacro %}
+  {% if rk.clusters or not view.related_groups %}
+  <h3>{{ t("portfolio.risk.clusters", threshold=num(rk.cluster_correlation, 2)) }}</h3>
+  {% if rk.clusters %}
+  {{ group_table(rk.clusters) }}
+  {% else %}
+  <p class="muted">{{ t("portfolio.risk.no_clusters") }}</p>
+  {% endif %}
+  {% endif %}
+  {% if view.related_groups %}
+  <h3>{{ t("portfolio.risk.related_groups", threshold=num(rk.related_correlation, 2)) }}</h3>
+  {{ group_table(view.related_groups) }}
+  {% endif %}
+
+  {% set corr = rk.correlation %}
+  {% if corr.symbols|length > 1 %}
+  {{ charts.heatmap(corr.symbols, corr.symbols, corr.matrix, t("portfolio.risk.heatmap"), "num", 2, -1.0, 1.0, t("portfolio.risk.heatmap_note")) }}
+  {% if corr.estimated %}<p class="small">{{ ui.flag_badge("estimated") }} {{ t("portfolio.risk.estimated_corr", symbols=corr.estimated|join(", ")) }}</p>{% endif %}
+  {% endif %}
+
+  {% if rk.not_evaluated %}
+  <h3>{{ t("portfolio.risk.not_evaluated") }}</h3>
+  <ul class="plain">
+    {% for u in rk.not_evaluated %}
+    <li>{{ ui.flag_badge("not_evaluated") }} {{ u.symbol }} <span class="num">{{ pct(u.weight, 1, true) }}</span> <span class="muted small">{{ t("portfolio.risk.reason." ~ u.reason, obs=u.observations) }}</span></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if rk.notes %}
+  <details class="option">
+    <summary>{{ t("portfolio.risk.notes") }} <span class="badge num">{{ rk.notes|length }}</span></summary>
+    <ul>{% for n in rk.notes %}<li>{{ n.message }}</li>{% endfor %}</ul>
+  </details>
+  {% endif %}
+  {% endif %}
+</section>
+
+{# -- factors ----------------------------------------------------------------- #}
+<section class="block" aria-labelledby="fac-h">
+  <h2 id="fac-h">{{ t("portfolio.factors.title") }}</h2>
+  {% set fm = view.factors %}
+  {% if fm is none %}
+  {{ ui.section_missing("factors", section_errors) }}
+  {% else %}
+  <p class="muted small">{{ t("portfolio.factors.window", start=date(fm.window_start), end=date(fm.window_end)) }}</p>
+  {% if fm.portfolio %}
+  {% set pe = fm.portfolio %}
+  <div class="table-wrap">
+  <table class="data compact">
+    <thead><tr>
+      <th scope="col">{{ t("portfolio.factors.col.factor") }}</th>
+      <th scope="col" class="num">{{ t("portfolio.factors.col.exposure") }}</th>
+      <th scope="col" class="num">{{ t("portfolio.factors.col.exposure_money", ccy=ccy) }}</th>
+    </tr></thead>
+    <tbody>
+      {% for e in pe.exposures %}
+      <tr>
+        <th scope="row">{{ e.label }} <span class="muted small">{{ e.factor }}</span></th>
+        <td class="num{% if e.exposure < 0 %} neg{% endif %}">{{ pct(e.exposure, 1, true) }}</td>
+        <td class="num">{{ money(e.exposure_base, ccy, 0, true) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="muted small">{{ t("portfolio.factors.covered", covered=pct(pe.covered_weight), gross=pct(pe.gross_weight)) }}{% if pe.not_covered %} {{ ui.flag_badge("partial") }} {{ pe.not_covered|join(", ") }}{% endif %}</p>
+  {% else %}
+  <p class="muted">{{ t("portfolio.factors.no_portfolio") }}</p>
+  {% endif %}
+  <details class="option">
+    <summary>{{ t("portfolio.factors.detail") }} <span class="badge num">{{ fm.positions|length }}</span></summary>
+    <div class="table-wrap">
+    <table class="data compact">
+      <thead><tr>
+        <th scope="col">{{ t("portfolio.factors.col.position") }}</th>
+        <th scope="col">{{ t("portfolio.factors.col.betas") }}</th>
+        <th scope="col" class="num">{{ t("portfolio.factors.col.r2") }}</th>
+        <th scope="col" class="num">{{ t("portfolio.factors.col.resid_vol") }}</th>
+        <th scope="col" class="num">{{ t("portfolio.factors.col.rows") }}</th>
+        <th scope="col">{{ t("portfolio.factors.col.method") }}</th>
+      </tr></thead>
+      <tbody>
+        {% for pm in fm.positions %}
+        <tr>
+          <th scope="row">{{ pm.symbol }}</th>
+          <td class="small">
+            {% for b in pm.betas %}<span class="num">{{ b.factor }} {{ num(b.beta, 2) }}{% if b.t_stat is not none %} <span class="muted">(t {{ num(b.t_stat, 1) }})</span>{% endif %}</span>{% if not b.significant %}<span class="muted">*</span>{% endif %}{% if not loop.last %}, {% endif %}{% else %}{{ MISSING }}{% endfor %}
+          </td>
+          <td class="num">{{ num(pm.r_squared, 2) }}</td>
+          <td class="num">{{ pct(pm.residual_volatility, 0) }}</td>
+          <td class="num">{{ pm.observations }}</td>
+          <td>
+            <span class="small">{{ t("portfolio.factors.method." ~ pm.method, proxy=(pm.proxy or MISSING)) }}</span>
+            {% if pm.low_confidence %} {{ ui.flag_badge("unreliable") }}{% endif %}
+            {% if pm.reason %} {{ ui.flag_badge("not_evaluated") }} <span class="muted small">{{ t("portfolio.factors.reason." ~ pm.reason) }}</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <p class="muted small">{{ t("portfolio.factors.not_significant") }}</p>
+    {% if fm.notes %}<ul class="small">{% for n in fm.notes %}<li>{{ n.message }}</li>{% endfor %}</ul>{% endif %}
+  </details>
+  {% endif %}
+</section>
+
+{# -- scenarios --------------------------------------------------------------- #}
+<section class="block" id="scenarios" aria-labelledby="sc-h">
+  <h2 id="sc-h">{{ t("portfolio.scenarios.title") }}</h2>
+  {% set sr = view.scenarios %}
+  {% if sr is none %}
+  {{ ui.section_missing("scenarios", section_errors) }}
+  {% else %}
+  {% set run_q = ("run=" ~ rv.run.id ~ "&") if not rv.is_latest else "" %}
+
+  <div class="pf-head">
+    <h3>{{ t("portfolio.scenarios.hypothetical") }}</h3>
+    <nav class="seg" aria-label="{{ t('portfolio.scenarios.mode_label') }}">
+      {% for m in ("consistent", "isolated") %}
+      <a href="/risk?{{ run_q }}scenarios={{ m }}#scenarios"{% if view.mode == m %} aria-current="page"{% endif %}>{{ t("portfolio.scenarios.mode." ~ m) }}</a>
+      {% endfor %}
+    </nav>
+  </div>
+  {% if view.groups.hypothetical %}
+  <div class="table-wrap">
+  <table class="data">
+    <thead><tr>
+      <th scope="col">{{ t("portfolio.scenarios.col.scenario") }}</th>
+      <th scope="col" class="num">{{ t("portfolio.scenarios.col.pnl", ccy=ccy) }}</th>
+      <th scope="col" class="num">{{ t("portfolio.scenarios.col.pnl_pct") }}</th>
+      <th scope="col" class="num">{{ t("portfolio.scenarios.col.vol_mult") }}</th>
+      <th scope="col">{{ t("portfolio.scenarios.col.coverage") }}</th>
+    </tr></thead>
+    <tbody>
+      {% for r in view.groups.hypothetical %}
+      <tr>
+        <th scope="row">{{ r.title }}{{ scenario_positions(r) }}</th>
+        {{ scenario_pnl(r) }}
+        <td class="num">{{ num(r.vol_multiplier, 2) }}×</td>
+        {{ coverage_cell(r) }}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">{{ t("portfolio.scenarios.none_in_mode") }}</p>
+  {% endif %}
+
+  <h3>{{ t("portfolio.scenarios.historical") }}</h3>
+  {% if view.groups.historical %}
+  <div class="table-wrap">
+  <table class="data">
+    <thead><tr>
+      <th scope="col">{{ t("portfolio.scenarios.col.replay") }}</th>
+      <th scope="col" class="num">{{ t("portfolio.scenarios.col.pnl", ccy=ccy) }}</th>
+      <th scope="col" class="num">{{ t("portfolio.scenarios.col.pnl_pct") }}</th>
+      <th scope="col" class="num">{{ t("portfolio.scenarios.col.modelled") }}</th>
+      <th scope="col">{{ t("portfolio.scenarios.col.coverage") }}</th>
+    </tr></thead>
+    <tbody>
+      {% for r in view.groups.historical %}
+      <tr>
+        <th scope="row">
+          {{ r.title }} <span class="muted small">{{ date(r.start) }} – {{ date(r.end) }}</span>
+          {% if r.description %}<br><span class="muted small">{{ r.description }}</span>{% endif %}
+          {{ scenario_positions(r) }}
+        </th>
+        {{ scenario_pnl(r) }}
+        <td class="num">{{ pct(r.modelled_share, 0) }}{% if r.modelled_share %} {{ ui.flag_badge("estimated") }}{% endif %}{% if r.uncertainty %}<br><span class="muted small">± {{ money(r.uncertainty, ccy) }}</span>{% endif %}</td>
+        {{ coverage_cell(r) }}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">{{ t("common.no_rows") }}</p>
+  {% endif %}
+  {% if sr.notes %}
+  <details class="option">
+    <summary>{{ t("portfolio.scenarios.notes") }} <span class="badge num">{{ sr.notes|length }}</span></summary>
+    <ul>{% for n in sr.notes %}<li>{{ n.message }}</li>{% endfor %}</ul>
+  </details>
+  {% endif %}
+  {% endif %}
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

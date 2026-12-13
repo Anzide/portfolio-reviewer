@@ -1,0 +1,348 @@
+{% extends "base.html" %}
+{% import "macros/ui.html" as ui with context %}
+{% block title %}{{ t("shell.setup.title") }}{% endblock %}
+
+{% macro saved_note(section) -%}
+{% if saved == section %}<p class="notice notice-ok" role="status">{{ t("shell.common.saved") }}</p>{% endif %}
+{%- endmacro %}
+
+{% macro field_error(name) -%}
+{% if errors.get(name) %}<p class="field-error" id="err-{{ name }}" role="alert">{{ errors[name] }}</p>{% endif %}
+{%- endmacro %}
+
+{# Short fact rows before a consent or an action: pairs of (label key, text). #}
+{% macro facts(rows) -%}
+<dl class="setup-facts">
+  {% for label, text in rows %}<dt>{{ t("shell.setup.fact." ~ label) }}</dt><dd>{{ text }}</dd>{% endfor %}
+</dl>
+{%- endmacro %}
+
+{% macro in_use(kind) -%}
+{% if broker_kind == kind %}{{ ui.state_badge(t("shell.setup.broker.in_use"), "accent") }}{% endif %}
+{%- endmacro %}
+
+{% block content %}
+<h1>{{ t("shell.setup.title") }}</h1>
+
+{% if notice %}<p class="notice notice-ok" role="status">{{ notice }}</p>{% endif %}
+
+{{ ui.status_pending_marker(status_pending) }}
+<div id="setup-status" data-status-block>
+{% if status_pending %}
+<section class="block todo">
+  <h2>{{ t("shell.setup.todo") }}</h2>
+  {{ ui.checking() }}
+</section>
+{% elif todo %}
+<section class="block todo">
+  <h2>{{ t("shell.setup.todo") }}</h2>
+  <ol>{% for item in todo %}<li>{{ item }}</li>{% endfor %}</ol>
+</section>
+{% endif %}
+{% if usable %}
+<p class="notice notice-ok">{{ t("shell.setup.usable") }}</p>
+{% elif sync_next %}
+<div class="notice notice-warn setup-next" role="status">
+  <span>{{ t("shell.jobs.sync_first") }}</span>
+  <form method="post" action="/jobs/start">
+    {{ ui.csrf_field() }}
+    <input type="hidden" name="kind" value="sync">
+    <input type="hidden" name="next" value="/jobs">
+    <button type="submit" class="btn btn-primary btn-small">{{ t("shell.jobs.start.sync") }}</button>
+  </form>
+</div>
+{% endif %}
+</div>
+
+<nav class="subnav" aria-label="{{ t('shell.setup.title') }}">
+  <a href="#broker">{{ t("shell.setup.broker.title") }}</a>
+  <a href="#yahoo">{{ t("shell.setup.yahoo.title") }}</a>
+  <a href="#news">{{ t("shell.setup.news.title") }}</a>
+  <a href="#contact">{{ t("shell.setup.contact.title") }}</a>
+  <a href="#account">{{ t("shell.setup.account.title") }}</a>
+  <a href="#llm">{{ t("shell.setup.llm.title") }}</a>
+</nav>
+
+{# -- broker ------------------------------------------------------------- #}
+<section class="block" id="broker">
+  <header class="step-head">
+    <h2>{{ t("shell.setup.broker.title") }}</h2>
+    <span id="broker-state" data-status-block>
+    {% if broker_kind == "none" %}{{ ui.state_badge(t("shell.settings.option.broker_kind.none"), "muted") }}
+    {% elif status_pending %}{{ ui.checking(inline=true) }}
+    {% elif status.broker_ready %}{{ ui.state_badge(t("shell.setup.broker.ready"), "ok") }}
+    {% else %}{{ ui.state_badge(t("shell.setup.broker.not_ready"), "warn") }}{% endif %}
+    </span>
+  </header>
+  {{ saved_note("broker") }}
+  <div id="broker-status" data-status-block>
+  {% if status and status.last_snapshot %}<p class="muted small">{{ t("shell.setup.broker.last_snapshot", date=date(status.last_snapshot)) }}</p>{% endif %}
+  {% if status and status.broker_notes %}
+  <details class="small">
+    <summary>{{ t("shell.setup.broker.notes") }}</summary>
+    <ul class="plain">{% for n in status.broker_notes %}<li>{{ n }}</li>{% endfor %}</ul>
+  </details>
+  {% endif %}
+  </div>
+
+  <details class="option"{% if broker_kind in ("ibkr_flex", "none") or errors.get("token") or errors.get("query_id") %} open{% endif %}>
+    <summary>{{ t("shell.setup.ibkr.title") }} {{ in_use("ibkr_flex") }}</summary>
+    {% if flex_lockout %}
+    <p class="notice notice-bad" role="alert">{{ t("shell.setup.ibkr.lockout", time=datetime(flex_lockout)) }}</p>
+    {% endif %}
+    {% if flex_blocked %}
+    <div class="notice notice-bad" role="alert">
+      <p>{{ t("shell.setup.ibkr.blocked", code=flex_blocked.blocked_code or MISSING) }}</p>
+      {% if flex_blocked.blocked_message %}<p class="small">{{ flex_blocked.blocked_message }}</p>{% endif %}
+      <form method="post" action="/setup/broker/ibkr/clear-block">
+        {{ ui.csrf_field() }}
+        <button type="submit" class="btn btn-small">{{ t("shell.setup.ibkr.clear_block") }}</button>
+      </form>
+    </div>
+    {% endif %}
+    {{ facts([
+      ("access", t("shell.setup.ibkr.access")),
+      ("on_save", t("shell.setup.ibkr.on_save")),
+      ("rejected", t("shell.setup.ibkr.rejected")),
+    ]) }}
+    <details class="setup-more">
+      <summary>{{ t("shell.setup.ibkr.steps") }}</summary>
+      <ol class="steps">
+        {% for title, items in flex_steps %}
+        <li>
+          <details>
+            <summary>{{ title }}</summary>
+            <ul>{% for item in items %}<li>{{ item }}</li>{% endfor %}</ul>
+          </details>
+        </li>
+        {% endfor %}
+      </ol>
+    </details>
+    <form method="post" action="/setup/broker/ibkr" class="form" autocomplete="off">
+      {{ ui.csrf_field() }}
+      <div class="field">
+        <label for="token">{{ t("shell.settings.field.broker.ibkr_flex.token") }}</label>
+        <span class="control">
+        <input id="token" name="token" type="password" autocomplete="new-password" spellcheck="false"
+              {% if token_state == 'env' %} disabled{% endif %}
+               {% if errors.get('token') %} aria-invalid="true" aria-describedby="err-token"{% endif %}>
+        {{ ui.state_badge(t("shell.common.secret_" ~ token_state), "ok" if token_state != "unset" else "muted") }}
+        </span>
+        {{ field_error("token") }}
+      </div>
+      <div class="field">
+        <label for="query_id">{{ t("shell.settings.field.broker.ibkr_flex.query_id") }}</label>
+        <input id="query_id" name="query_id" inputmode="numeric" spellcheck="false" class="num"
+               value="{{ values.get('query_id', query_id) }}"{% if query_id_env %} disabled{% endif %}
+               {% if errors.get('query_id') %} aria-invalid="true" aria-describedby="err-query_id"{% endif %}>
+        {{ field_error("query_id") }}
+      </div>
+      <div class="field">
+        <label for="token_expires">{{ t("shell.settings.field.broker.ibkr_flex.token_expires") }}</label>
+        <input id="token_expires" name="token_expires" type="date" value="{{ values.get('token_expires', token_expires) }}"
+               {% if errors.get('token_expires') %} aria-invalid="true" aria-describedby="err-token_expires"{% endif %}>
+        {{ field_error("token_expires") }}
+      </div>
+      <button type="submit" class="btn btn-primary">{{ t("shell.common.save") }}</button>
+    </form>
+  </details>
+
+  <details class="option"{% if broker_kind == "ibkr_flex_file" or errors.get("statement") %} open{% endif %}>
+    <summary>{{ t("shell.setup.flex_file.title") }} {{ in_use("ibkr_flex_file") }}</summary>
+    {{ facts([
+      ("sent_ibkr", t("shell.setup.flex_file.sent")),
+      ("update", t("shell.setup.flex_file.update")),
+    ]) }}
+    <details class="setup-more">
+      <summary>{{ t("shell.setup.flex_file.how") }}</summary>
+      <p>{{ t("shell.setup.flex_file.how_text") }}</p>
+    </details>
+    <form method="post" action="/setup/broker/flex-file" enctype="multipart/form-data" class="form">
+      {{ ui.csrf_field() }}
+      <div class="field">
+        <label for="statement">{{ t("shell.setup.flex_file.file") }}</label>
+        <input id="statement" name="statement" type="file" accept=".xml,application/xml,text/xml" required
+               {% if errors.get('statement') %} aria-invalid="true" aria-describedby="err-statement"{% endif %}>
+        {{ field_error("statement") }}
+      </div>
+      <button type="submit" class="btn btn-primary">{{ t("shell.setup.flex_file.save") }}</button>
+    </form>
+  </details>
+
+  <details class="option"{% if broker_kind == "csv" or errors.get("positions") or errors.get("trades") %} open{% endif %}>
+    <summary>{{ t("shell.setup.csv.title") }} {{ in_use("csv") }}</summary>
+    {% set csv_rows = [("stored", t("shell.setup.csv.stored")), ("not_included", t("shell.setup.csv.not_included")), ("dated", t("shell.setup.csv.dated"))] %}
+    {% if csv_positions %}{% set csv_rows = [("current", csv_positions)] + csv_rows %}{% endif %}
+    {{ facts(csv_rows) }}
+    <details class="setup-more">
+      <summary>{{ t("shell.setup.csv.format") }}</summary>
+      <h4>{{ t("shell.setup.csv.positions") }}</h4>
+      <ul class="plain">
+        <li><code>symbol</code> · {{ t("shell.setup.csv.col.symbol") }}</li>
+        <li><code>asset_class</code> · {{ t("shell.setup.csv.col.asset_class") }}</li>
+        <li><code>quantity</code> · {{ t("shell.setup.csv.col.quantity") }}</li>
+        <li><code>price</code> · {{ t("shell.setup.csv.col.price") }}</li>
+        <li><code>cost_basis_price</code> · {{ t("shell.setup.csv.col.cost_basis_price") }}</li>
+        <li><code>currency</code> · {{ t("shell.setup.csv.col.currency") }}</li>
+        <li><code>underlying, expiry, strike, right</code> · {{ t("shell.setup.csv.col.options") }}</li>
+        <li><code>fx_rate_to_base</code> · {{ t("shell.setup.csv.col.fx") }}</li>
+      </ul>
+      <pre class="code">symbol,asset_class,quantity,price,cost_basis_price,currency,underlying,expiry,strike,right
+GOOG,stock,30,300,295.03,USD,,,,
+SOXX 270115P00250000,option,1,5.10,6.2065,USD,SOXX,2027-01-15,250,put
+USD,cash,27000,,,USD,,,,</pre>
+      <h4>{{ t("shell.setup.csv.trades") }}</h4>
+      <p class="small"><code>date, symbol, side, quantity, price, commission, currency</code> · {{ t("shell.setup.csv.trades_format") }}</p>
+    </details>
+    <form method="post" action="/setup/broker/csv" enctype="multipart/form-data" class="form">
+      {{ ui.csrf_field() }}
+      <div class="field">
+        <label for="positions">{{ t("shell.setup.csv.positions") }}</label>
+        <input id="positions" name="positions" type="file" accept=".csv,text/csv" required
+               {% if errors.get('positions') %} aria-invalid="true" aria-describedby="err-positions"{% endif %}>
+        {{ field_error("positions") }}
+      </div>
+      <div class="field">
+        <label for="trades">{{ t("shell.setup.csv.trades") }}</label>
+        <input id="trades" name="trades" type="file" accept=".csv,text/csv">
+        {{ field_error("trades") }}
+      </div>
+      <button type="submit" class="btn btn-primary">{{ t("shell.setup.csv.save") }}</button>
+    </form>
+  </details>
+</section>
+
+{# -- Yahoo ---------------------------------------------------------------- #}
+<section class="block" id="yahoo">
+  <header class="step-head">
+    <h2>{{ t("shell.setup.yahoo.title") }}</h2>
+    {{ ui.state_badge(t("shell.setup.yahoo.on") if yahoo_consent else t("shell.setup.yahoo.off"), "ok" if yahoo_consent else "muted") }}
+  </header>
+  {{ saved_note("yahoo") }}
+  {{ facts([
+    ("sent", t("shell.setup.yahoo.sent")),
+    ("get", t("shell.setup.yahoo.get")),
+    ("without", t("shell.setup.yahoo.without")),
+    ("terms", t("shell.setup.yahoo.terms")),
+  ]) }}
+  <form method="post" action="/setup/yahoo" class="form inline">
+    {{ ui.csrf_field() }}
+    {% if yahoo_consent %}
+    <input type="hidden" name="consent" value="no">
+    <button type="submit" class="btn">{{ t("shell.setup.yahoo.withdraw") }}</button>
+    {% else %}
+    <input type="hidden" name="consent" value="yes">
+    <button type="submit" class="btn btn-primary">{{ t("shell.setup.yahoo.accept") }}</button>
+    {% endif %}
+  </form>
+</section>
+
+{# -- news headline feeds -------------------------------------------------- #}
+<section class="block" id="news">
+  <header class="step-head">
+    <h2>{{ t("shell.setup.news.title") }}</h2>
+    {{ ui.state_badge(t("shell.setup.news.on") if news_consent else t("shell.setup.news.off"), "ok" if news_consent else "muted") }}
+  </header>
+  {{ saved_note("news") }}
+  {{ facts([
+    ("get", t("shell.setup.news.get")),
+    ("sent", t("shell.setup.news.sent")),
+    ("stored", t("shell.setup.news.stored")),
+    ("terms", t("shell.setup.news.terms")),
+    ("yahoo_switch", t("shell.setup.news.separate")),
+  ]) }}
+  <form method="post" action="/setup/news" class="form inline">
+    {{ ui.csrf_field() }}
+    {% if news_consent %}
+    <input type="hidden" name="consent" value="no">
+    <button type="submit" class="btn">{{ t("shell.setup.news.withdraw") }}</button>
+    {% else %}
+    <input type="hidden" name="consent" value="yes">
+    <button type="submit" class="btn btn-primary">{{ t("shell.setup.news.accept") }}</button>
+    {% endif %}
+  </form>
+</section>
+
+{# -- contact email ------------------------------------------------------- #}
+<section class="block" id="contact">
+  <header class="step-head">
+    <h2>{{ t("shell.setup.contact.title") }}</h2>
+    {{ ui.state_badge(t("shell.common.secret_set") if contact_email else t("shell.common.secret_unset"), "ok" if contact_email else "muted") }}
+  </header>
+  {{ saved_note("contact") }}
+  {{ facts([
+    ("sent_to", t("shell.setup.contact.sent_to")),
+    ("without_email", t("shell.setup.contact.without")),
+  ]) }}
+  <form method="post" action="/setup/contact" class="form">
+    {{ ui.csrf_field() }}
+    <div class="field">
+      <label for="contact_email">{{ t("shell.setup.contact.address") }}</label>
+      <input id="contact_email" name="contact_email" type="email" autocomplete="email" placeholder="name@example.com"
+             value="{{ values.get('contact_email', contact_email) }}"
+             {% if errors.get('contact_email') %} aria-invalid="true" aria-describedby="err-contact_email"{% endif %}>
+      {{ field_error("contact_email") }}
+    </div>
+    <button type="submit" class="btn btn-primary">{{ t("shell.common.save") }}</button>
+  </form>
+</section>
+
+{# -- account type ------------------------------------------------------- #}
+<section class="block" id="account">
+  {% set account_known = account_capability != "unknown" or account_is_ira != "unknown" %}
+  <header class="step-head">
+    <h2>{{ t("shell.setup.account.title") }}</h2>
+    {{ ui.state_badge(t("shell.common.secret_set") if account_known else t("shell.setup.account.from_broker"), "ok" if account_known else "muted") }}
+  </header>
+  {{ saved_note("account") }}
+  {{ facts([
+    ("broker_data", t("shell.setup.account.broker_wins")),
+    ("unknown", t("shell.setup.account.unknown")),
+  ]) }}
+  <form method="post" action="/setup/account" class="form">
+    {{ ui.csrf_field() }}
+    <div class="field">
+      <label for="account-capability">{{ t("shell.settings.field.account.capability") }}</label>
+      <select id="account-capability" name="capability">
+        {% for option in account_capabilities %}
+        <option value="{{ option }}"{% if option == account_capability %} selected{% endif %}>{{ t("shell.settings.option.account_capability." ~ option) }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="account-is-ira">{{ t("shell.settings.field.account.is_ira") }}</label>
+      <select id="account-is-ira" name="is_ira">
+        {% for option in account_ira %}
+        <option value="{{ option }}"{% if option == account_is_ira %} selected{% endif %}>{{ t("shell.settings.option.account_is_ira." ~ option) }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    {{ field_error("account") }}
+    <button type="submit" class="btn btn-primary">{{ t("shell.common.save") }}</button>
+  </form>
+</section>
+
+{# -- LLM backends ------------------------------------------------------- #}
+<section class="block" id="llm">
+  <header class="step-head">
+    <h2>{{ t("shell.setup.llm.title") }}</h2>
+    <span id="llm-state" data-status-block>
+    {% if status_pending %}{{ ui.checking(inline=true) }}
+    {% else %}{% set ready = backends|selectattr("usable")|list|length %}
+    {{ ui.state_badge(t("shell.setup.llm.ready_count", count=ready) if ready else t("shell.setup.llm.none_ready"), "ok" if ready else "warn") }}
+    {% endif %}
+    </span>
+  </header>
+  {{ facts([
+    ("without_llm", t("shell.setup.llm.without")),
+    ("sent_models", t("shell.setup.llm.sent_dollars") if share_dollars else t("shell.setup.llm.sent_no_dollars")),
+  ]) }}
+  <div id="llm-status" data-status-block>
+  {% if status_pending %}{{ ui.checking() }}{% else %}{% include "shell/_backends.html" %}{% endif %}
+  </div>
+  <div class="setup-actions">
+    {{ ui.llm_check_form("/setup#llm") }}
+    <a class="btn btn-small" href="/settings#llm">{{ t("shell.setup.llm.settings") }}</a>
+  </div>
+</section>
+{% endblock %}

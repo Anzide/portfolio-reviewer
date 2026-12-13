@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% import "macros/ui.html" as ui with context %}
+{% import "activity/_macros.html" as am with context %}
+{% block title %}{{ t("activity.theses.title") }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>{{ t("activity.theses.title") }}</h1>
+  {% if rows %}<a class="btn" href="/theses/new">{{ t("activity.theses.add_other") }}</a>{% endif %}
+</div>
+{{ am.done_notice("theses", done) }}
+{% if latest.unreadable %}
+<div class="notice notice-warn" role="note">{{ t("activity.facts_unreadable") }}</div>
+{% elif latest.facts is not none and "theses" in latest.section_errors %}
+{{ ui.section_missing("theses", latest.section_errors) }}
+{% endif %}
+
+{% if rows %}
+<section class="block">
+  {% if snapshot_as_of %}
+  <p class="muted small">{{ t("activity.theses.weights_as_of", date=date(snapshot_as_of)) }}{% if snapshot_age %} {{ ui.flag_badge("stale") }} {{ t("activity.events.stale", days=snapshot_age) }}{% endif %}</p>
+  {% endif %}
+  <div class="table-wrap">
+  <table class="data">
+    <thead>
+      <tr>
+        <th scope="col">{{ t("activity.theses.col.holding") }}</th>
+        <th scope="col" class="num">{{ t("activity.theses.col.weight") }}</th>
+        <th scope="col">{{ t("activity.theses.col.state") }}</th>
+        <th scope="col">{{ t("activity.theses.col.last_check") }}</th>
+        <th scope="col">{{ t("activity.theses.col.review_by") }}</th>
+        <th scope="col"><span class="visually-hidden">{{ t("activity.theses.col.action") }}</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td>
+          {% if row.thesis %}<a href="/theses/{{ row.thesis.id }}"><strong>{{ row.symbol }}</strong></a>{% else %}<strong>{{ row.symbol }}</strong>{% endif %}
+          {% if row.name %} <span class="muted small">{{ row.name }}</span>{% endif %}
+          {% if not row.held %} {{ ui.state_badge(t("activity.theses.not_held"), "muted") }}{% endif %}
+        </td>
+        <td class="num">{% if row.weight is none %}<span class="muted">{{ MISSING }}</span>{% else %}{{ pct(row.weight) }}{% endif %}</td>
+        <td>
+          {{ am.verdict_badge(row.state) }}
+          {% if row.review_due %} {{ ui.state_badge(t("activity.theses.state.review_due"), "warn") }}{% endif %}
+        </td>
+        <td>{% if row.check %}{{ datetime(row.check.checked_at) }}{% else %}<span class="muted">{{ MISSING }}</span>{% endif %}</td>
+        <td>{% if row.thesis and row.thesis.review_by %}{{ date(row.thesis.review_by) }}{% else %}<span class="muted">{{ MISSING }}</span>{% endif %}</td>
+        <td>
+          {% if not row.thesis %}<a class="btn btn-small" href="/theses/new?symbol={{ row.symbol|urlencode }}">{{ t("activity.theses.add") }}</a>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% else %}
+{{ ui.empty_state(t("activity.theses.empty"), t("activity.theses.empty_next"), "/theses/new", t("activity.theses.add_other")) }}
+{% endif %}
+
+{% if inactive %}
+<details class="option">
+  <summary>{{ t("activity.theses.inactive", count=inactive|length) }}</summary>
+  <ul class="plain">
+    {% for th in inactive %}
+    <li><a href="/theses/{{ th.id }}">{{ th.symbol }}</a> <span class="muted small">{{ t("activity.theses.updated", time=datetime(th.updated_at)) }}</span></li>
+    {% endfor %}
+  </ul>
+</details>
+{% endif %}
+{% endblock %}

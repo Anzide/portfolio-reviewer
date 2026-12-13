@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% import "macros/ui.html" as ui with context %}
+{% block title %}{{ t("portfolio.housekeeping.title") }}{% endblock %}
+{% block content %}
+{% set heading = t("portfolio.holdings.title") %}
+{% set tabs = [("holdings", "/holdings", "portfolio.tabs.holdings"), ("housekeeping", "/holdings/housekeeping", "portfolio.tabs.housekeeping")] %}
+{% if rv.run is none %}
+{% include "portfolio/_no_run.html" %}
+{% else %}
+{% include "portfolio/_run_bar.html" %}
+{% include "portfolio/_tabs.html" %}
+{% if facts %}
+<section class="block" aria-labelledby="hk-h">
+  <div class="pf-head">
+    <h2 id="hk-h">{{ t("portfolio.housekeeping.title") }}</h2>
+    {% if view %}<span class="muted small">{{ t("portfolio.housekeeping.checked", count=view.report.checks_run|length) }}</span>{% endif %}
+  </div>
+  {% if not view %}
+  {{ ui.section_missing("housekeeping", section_errors) }}
+  {% else %}
+  {% for g in view.groups %}
+  <h3>{{ ui.severity_badge(g.severity) }} <span class="badge num">{{ g.results|length }}</span></h3>
+  {% for r in g.results %}
+  <article class="finding">
+    <header class="finding-head">
+      <h4 class="finding-title">{{ r.title }}</h4>
+      <span class="finding-meta">
+        {% if r.deadline %}{{ ui.state_badge(t("portfolio.housekeeping.deadline", date=date(r.deadline)), "warn") }}{% endif %}
+        {% if r.tax_pro %}{{ ui.state_badge(t("portfolio.housekeeping.tax_pro"), "muted") }}{% endif %}
+        <span class="muted">{{ view.names.get(r.check_id, r.check_id) }}</span>
+      </span>
+    </header>
+    <details class="finding-body">
+      <summary>{{ t("common.finding.details") }}</summary>
+      <div class="prose">{{ md(r.body) }}</div>
+      <p class="muted small"><code>{{ r.check_id }}</code></p>
+    </details>
+  </article>
+  {% endfor %}
+  {% else %}
+  <p class="notice notice-ok">{{ t("portfolio.housekeeping.nothing_found") }}</p>
+  {% endfor %}
+
+  <div class="pf-head">
+    <h3>{{ t("portfolio.housekeeping.not_evaluated") }} <span class="badge num">{{ view.not_evaluated|length }}</span></h3>
+    {% if view.not_evaluated %}{{ ui.hint(t("portfolio.housekeeping.not_evaluated_hint")) }}{% endif %}
+  </div>
+  {% if view.not_evaluated %}
+  <div class="table-wrap">
+  <table class="data compact">
+    <thead><tr>
+      <th scope="col">{{ t("portfolio.housekeeping.col.check") }}</th>
+      <th scope="col">{{ t("portfolio.housekeeping.col.why") }}</th>
+      <th scope="col">{{ t("portfolio.housekeeping.col.reason") }}</th>
+    </tr></thead>
+    <tbody>
+      {% for n in view.not_evaluated %}
+      <tr>
+        <td>{{ view.names.get(n.check_id, n.check_id) }}{% if n.instrument_keys %} <span class="muted small">{{ n.instrument_keys|join(", ") }}</span>{% endif %}</td>
+        <td>{{ ui.flag_badge("not_evaluated") }} {{ t("portfolio.housekeeping.reason." ~ (n.reason_code|string)) }}</td>
+        <td>{{ n.reason }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">{{ t("portfolio.housekeeping.all_evaluated") }}</p>
+  {% endif %}
+  {% endif %}
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

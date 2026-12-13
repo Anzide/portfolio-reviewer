@@ -1,0 +1,192 @@
+{#-
+  Inline SVG charts. Import with context:
+      {% import "macros/charts.html" as charts with context %}
+  Every chart is a <figure> whose SVG is decorative for screen readers; the
+  table it summarises follows in a collapsed <details> as the text alternative.
+  Colours come from CSS classes (the content security policy forbids inline
+  styles), so light and dark themes apply automatically.
+
+  fmt is "pct" (fractions), "num" or "money"; digits applies to it.
+
+  bar_chart(rows, title, fmt="pct", digits=1, label_header="", value_header="", note=None)
+      Horizontal bars, one per row {label, value, tone?}; tone: critical,
+      warning, watch, info, muted. Negative values grow left of a zero line.
+      A value of None shows the "missing" flag (and a dash in the table).
+  stacked_bar(segments, title, fmt="pct", digits=1, label_header="", value_header="", note=None)
+      One bar split into segments {label, value}; values should be shares
+      that sum to about 1 (pct) or amounts (num/money).
+  heatmap(row_labels, col_labels, matrix, title, fmt="num", digits=2, low=-1.0, high=1.0, note=None)
+      A matrix (list of rows; None = missing) on a diverging scale from low
+      to high. Hover a cell for its value.
+  sparkline(values, title, width=120, height=24, fmt="pct", digits=1, labels=None)
+      A small line of a series (None breaks the line). labels: optional
+      list of x labels (dates) for the table.
+-#}
+
+{% import "macros/ui.html" as ui with context %}
+
+{% macro _fmt(v, fmt, digits) -%}
+{%- if fmt == "pct" -%}{{ pct(v, digits) }}{%- elif fmt == "money" -%}{{ money(v, "USD", digits) }}{%- else -%}{{ num(v, digits) }}{%- endif -%}
+{%- endmacro %}
+
+{% macro _table(rows, label_header, value_header, fmt, digits) -%}
+<details class="chart-table">
+  <summary>{{ t("common.chart.show_table") }}</summary>
+  <table class="data compact">
+    <thead><tr><th scope="col">{{ label_header or t("common.chart.item") }}</th><th scope="col" class="num">{{ value_header or t("common.chart.value") }}</th></tr></thead>
+    <tbody>
+      {% for row in rows %}
+      <tr><td>{{ row.label }}</td><td class="num">{{ _fmt(row.value, fmt, digits) }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</details>
+{%- endmacro %}
+
+{% macro bar_chart(rows, title, fmt="pct", digits=1, label_header="", value_header="", note=None) -%}
+{%- set values = rows|map(attribute="value")|reject("none")|list -%}
+{%- set lo = [0, values|min]|min if values else 0 -%}
+{%- set hi = [0, values|max]|max if values else 1 -%}
+{%- set span = (hi - lo) if hi != lo else 1 -%}
+{%- set zero = (0 - lo) / span * 100 -%}
+<figure class="chart chart-bars">
+  <figcaption>{{ title }}{% if note %} <span class="muted">{{ note }}</span>{% endif %}</figcaption>
+  {% if not rows %}
+  <p class="muted">{{ t("common.no_rows") }}</p>
+  {% else %}
+  <div class="bars">
+    {% for row in rows %}
+    <div class="bar-row">
+      <span class="bar-label">{{ row.label }}</span>
+      <svg class="bar-track" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        {% if row.value is not none %}
+        {% set x = ([row.value, 0]|min - lo) / span * 100 %}
+        {% set w = (row.value|abs) / span * 100 %}
+        <rect class="bar tone-fill-{{ row.tone|default('accent') }}" x="{{ '%.3f'|format(x) }}" y="1" width="{{ '%.3f'|format([w, 0.4]|max) }}" height="8"></rect>
+        {% endif %}
+        {% if lo < 0 %}<line class="zero" x1="{{ '%.3f'|format(zero) }}" x2="{{ '%.3f'|format(zero) }}" y1="0" y2="10"></line>{% endif %}
+      </svg>
+      <span class="bar-value num">{% if row.value is none %}{{ ui.flag_badge("missing") }}{% else %}{{ _fmt(row.value, fmt, digits) }}{% endif %}</span>
+    </div>
+    {% endfor %}
+  </div>
+  {{ _table(rows, label_header, value_header, fmt, digits) }}
+  {% endif %}
+</figure>
+{%- endmacro %}
+
+{% macro stacked_bar(segments, title, fmt="pct", digits=1, label_header="", value_header="", note=None) -%}
+{%- set positive = segments|selectattr("value")|selectattr("value", "gt", 0)|list -%}
+{%- set total = positive|sum(attribute="value") -%}
+<figure class="chart chart-stacked">
+  <figcaption>{{ title }}{% if note %} <span class="muted">{{ note }}</span>{% endif %}</figcaption>
+  {% if not positive %}
+  <p class="muted">{{ t("common.no_rows") }}</p>
+  {% else %}
+  <svg class="stack" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+    {% set ns = namespace(x=0) %}
+    {% for seg in positive %}
+    {% set w = seg.value / total * 100 %}
+    <rect class="series-{{ loop.index0 % 8 }}" x="{{ '%.3f'|format(ns.x) }}" y="0" width="{{ '%.3f'|format(w) }}" height="8"><title>{{ seg.label }}: {{ _fmt(seg.value, fmt, digits) }}</title></rect>
+    {% set ns.x = ns.x + w %}
+    {% endfor %}
+  </svg>
+  <ul class="legend" aria-hidden="true">
+    {% for seg in positive %}
+    <li><svg class="swatch" viewBox="0 0 10 10" focusable="false"><rect class="series-{{ loop.index0 % 8 }}" width="10" height="10" rx="2"></rect></svg>{{ seg.label }} <span class="num muted">{{ _fmt(seg.value, fmt, digits) }}</span></li>
+    {% endfor %}
+  </ul>
+  {{ _table(segments, label_header, value_header, fmt, digits) }}
+  {% endif %}
+</figure>
+{%- endmacro %}
+
+{% macro heatmap(row_labels, col_labels, matrix, title, fmt="num", digits=2, low=-1.0, high=1.0, note=None) -%}
+{%- set cell = 28 -%}
+{%- set left = 104 -%}
+{%- set top = 72 -%}
+{#- room for the last column label, which is rotated and leans right -#}
+{%- set right = 72 -%}
+{%- set width = left + cell * (col_labels|length) + right -%}
+{%- set height = top + cell * (row_labels|length) -%}
+{%- set span = (high - low) if high != low else 1 -%}
+<figure class="chart chart-heatmap">
+  <figcaption>{{ title }}{% if note %} <span class="muted">{{ note }}</span>{% endif %}</figcaption>
+  {% if not row_labels or not col_labels %}
+  <p class="muted">{{ t("common.no_rows") }}</p>
+  {% else %}
+  <div class="heatmap-wrap">
+  <svg class="heatmap" width="{{ width }}" height="{{ height }}" viewBox="0 0 {{ width }} {{ height }}" aria-hidden="true" focusable="false">
+    {% for c in col_labels %}
+    <text class="hm-col" transform="translate({{ left + cell * loop.index0 + cell / 2 }},{{ top - 6 }}) rotate(-45)">{{ c|truncate(14, true, "…") }}</text>
+    {% endfor %}
+    {% for r in row_labels %}
+    {% set ri = loop.index0 %}
+    {% set mrow = matrix[ri] if matrix|length > ri and matrix[ri] is not none else [] %}
+    <text class="hm-row" x="{{ left - 6 }}" y="{{ top + cell * ri + cell / 2 + 4 }}">{{ r|truncate(14, true, "…") }}</text>
+    {% for c in col_labels %}
+    {% set v = mrow[loop.index0] if mrow|length > loop.index0 else none %}
+    {% if v is none %}
+    {% set cls = "hna" %}
+    {% else %}
+    {% set bucket = (([[v, low]|max, high]|min - low) / span * 6)|round|int %}
+    {% set cls = "h" ~ bucket %}
+    {% endif %}
+    <rect class="{{ cls }}" x="{{ left + cell * loop.index0 + 1 }}" y="{{ top + cell * ri + 1 }}" width="{{ cell - 2 }}" height="{{ cell - 2 }}" rx="3"><title>{{ r }} · {{ c }}: {{ MISSING if v is none else _fmt(v, fmt, digits) }}</title></rect>
+    {% endfor %}
+    {% endfor %}
+  </svg>
+  </div>
+  <details class="chart-table">
+    <summary>{{ t("common.chart.show_table") }}</summary>
+    <div class="table-wrap">
+    <table class="data compact">
+      <thead><tr><th scope="col"></th>{% for c in col_labels %}<th scope="col" class="num">{{ c }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for r in row_labels %}
+        {% set ri = loop.index0 %}
+        {% set mrow = matrix[ri] if matrix|length > ri and matrix[ri] is not none else [] %}
+        <tr><th scope="row">{{ r }}</th>{% for c in col_labels %}{% set v = mrow[loop.index0] if mrow|length > loop.index0 else none %}<td class="num">{{ MISSING if v is none else _fmt(v, fmt, digits) }}</td>{% endfor %}</tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </details>
+  {% endif %}
+</figure>
+{%- endmacro %}
+
+{% macro sparkline(values, title, width=120, height=24, fmt="pct", digits=1, labels=None) -%}
+{%- set present = values|reject("none")|list -%}
+{%- set lo = present|min if present else 0 -%}
+{%- set hi = present|max if present else 1 -%}
+{%- set span = (hi - lo) if hi != lo else 1 -%}
+{%- set steps = (values|length - 1) if values|length > 1 else 1 -%}
+{%- set ns = namespace(d="", pen=false) -%}
+{%- for v in values -%}
+  {%- if v is none -%}
+    {%- set ns.pen = false -%}
+  {%- else -%}
+    {%- set x = loop.index0 / steps * (width - 2) + 1 -%}
+    {%- set y = height - 2 - (v - lo) / span * (height - 4) -%}
+    {%- set ns.d = ns.d ~ ("L" if ns.pen else "M") ~ ("%.2f"|format(x)) ~ "," ~ ("%.2f"|format(y)) ~ " " -%}
+    {%- set ns.pen = true -%}
+  {%- endif -%}
+{%- endfor -%}
+<span class="spark">
+  <svg class="sparkline" width="{{ width }}" height="{{ height }}" viewBox="0 0 {{ width }} {{ height }}" role="img" aria-label="{{ title }}" focusable="false">
+    <title>{{ title }}{% if present %}: {{ _fmt(present|first, fmt, digits) }} → {{ _fmt(present|last, fmt, digits) }}{% endif %}</title>
+    {% if ns.d %}<path class="spark-line" d="{{ ns.d|trim }}"></path>{% endif %}
+  </svg>
+  {% if labels %}
+  <details class="chart-table inline">
+    <summary>{{ t("common.chart.show_table") }}</summary>
+    <table class="data compact">
+      <tbody>
+        {% for v in values %}<tr><td>{{ labels[loop.index0] if labels|length > loop.index0 else loop.index }}</td><td class="num">{{ MISSING if v is none else _fmt(v, fmt, digits) }}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </details>
+  {% endif %}
+</span>
+{%- endmacro %}

@@ -1,0 +1,55 @@
+[project]
+name = "portfolio-reviewer"
+version = "0.1.0"
+description = "Local-first, multi-agent reviewer for the portfolio you already hold."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "jinja2>=3.1",
+    "python-multipart>=0.0.9",
+    "httpx>=0.27",
+    "pydantic>=2.8",
+    "numpy>=2.0",
+    "pandas>=2.2",
+    "scipy>=1.13",
+    "typer>=0.12",
+    "defusedxml>=0.7",
+    "tomli-w>=1.2.0",
+    "yfinance>=1.8.0",
+    "jsonschema>=4.26.0",
+    "anthropic>=2.20.0",
+    "openpyxl>=3.1.5",
+    "markdown-it-py>=4.3.0",
+]
+
+[project.scripts]
+pfr = "portfolio_reviewer.cli:app"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/portfolio_reviewer"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "pytest-httpx>=0.30",
+    "ruff>=0.6",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q -m 'not live'"
+markers = ["live: hits the network or a real CLI; excluded by default"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

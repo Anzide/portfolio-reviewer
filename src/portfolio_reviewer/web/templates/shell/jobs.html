@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% import "macros/ui.html" as ui with context %}
+{% import "macros/jobs.html" as jobs with context %}
+{% block title %}{{ t("shell.jobs.title") }}{% endblock %}
+{% block content %}
+<h1>{{ t("shell.jobs.title") }}</h1>
+{% if not usable %}
+<p class="notice notice-warn">{{ t("shell.jobs.setup_first") }} <a href="/setup">{{ t("shell.jobs.open_setup") }}</a></p>
+{% elif sync_next %}
+<p class="notice notice-warn" role="status">{{ t("shell.jobs.sync_first") }}</p>
+{% endif %}
+{{ jobs.job_panel(jobs_view, "/jobs") }}
+
+<section class="block">
+  <h2>{{ t("shell.jobs.history") }}</h2>
+  <p class="muted small">
+    {{ t("shell.jobs.last_snapshot", date=(date(status.last_snapshot) if status.last_snapshot else t("shell.jobs.never"))) }}
+  </p>
+  {% if runs %}
+  <div class="table-wrap">
+  <table class="data">
+    <thead>
+      <tr>
+        <th scope="col">{{ t("shell.jobs.col.kind") }}</th>
+        <th scope="col">{{ t("shell.jobs.col.status") }}</th>
+        <th scope="col">{{ t("shell.jobs.col.started") }}</th>
+        <th scope="col">{{ t("shell.jobs.col.as_of") }}</th>
+        <th scope="col">{{ t("shell.jobs.col.problems") }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for run in runs %}
+      {% set st = run.status|string %}
+      <tr>
+        <th scope="row">{{ t("shell.jobs.run_kind." ~ (run.kind|string)) }}</th>
+        <td>{{ ui.state_badge(t("shell.jobs.status." ~ st), {"ok": "ok", "partial": "warn", "failed": "bad", "running": "accent"}.get(st, "muted")) }}</td>
+        <td>{{ datetime(run.started_at) }}</td>
+        <td>{{ date(run.as_of) }}</td>
+        <td>
+          {% if run.error %}{{ run.error }}
+          {% elif run.stage_errors %}
+          <details><summary>{{ t("shell.jobs.stage_problems", count=run.stage_errors|length) }}</summary>
+            <ul class="plain">{% for name, message in run.stage_errors.items() %}<li>{{ t("shell.jobs.stage_error", stage=(t("shell.jobs.stage." ~ name) if t.has("shell.jobs.stage." ~ name) else name), message=message) }}</li>{% endfor %}</ul>
+          </details>
+          {% else %}<span class="muted">{{ MISSING }}</span>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  {{ ui.empty_state(t("shell.jobs.no_runs"), t("shell.jobs.no_runs_next")) }}
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% import "macros/ui.html" as ui with context %}
+{% import "activity/_macros.html" as am with context %}
+{% block title %}{{ t("activity.theses.detail_title", symbol=thesis.symbol) }}{% endblock %}
+{% block content %}
+<p class="small"><a href="/theses">{{ t("activity.theses.back") }}</a></p>
+<h1>{{ t("activity.theses.detail_title", symbol=thesis.symbol) }}</h1>
+{{ am.done_notice("theses", done) }}
+
+<div class="thesis-bar">
+  <p class="thesis-state">
+    {% if not thesis.active %}{{ ui.state_badge(t("activity.theses.inactive_badge"), "muted") }}
+    {% else %}{{ am.verdict_badge(latest_check.verdict|string if latest_check else "unchecked") }}{% endif %}
+    {% if review_due and thesis.active %} {{ ui.state_badge(t("activity.theses.state.review_due"), "warn") }}{% endif %}
+    {% if holding is none %} {{ ui.state_badge(t("activity.theses.not_held"), "muted") }}{% endif %}
+  </p>
+  <div class="actions">
+    <a class="btn btn-small" href="/theses/{{ thesis.id }}/edit">{{ t("activity.theses.edit") }}</a>
+    {% if thesis.active %}
+    <form method="post" action="/theses/{{ thesis.id }}/deactivate">
+      {{ ui.csrf_field() }}
+      <button type="submit" class="btn btn-small">{{ t("activity.theses.deactivate") }}</button>
+    </form>
+    {{ ui.hint(t("activity.theses.deactivate_hint")) }}
+    {% else %}
+    <form method="post" action="/theses/{{ thesis.id }}/reactivate">
+      {{ ui.csrf_field() }}
+      <button type="submit" class="btn btn-small">{{ t("activity.theses.reactivate") }}</button>
+    </form>
+    {% endif %}
+    <a class="btn btn-small" href="/theses/{{ thesis.id }}/delete">{{ t("activity.theses.delete") }}</a>
+  </div>
+</div>
+
+<div class="stats">
+  {{ ui.stat(t("activity.theses.current_weight"), pct(holding.weight) if holding is not none else MISSING) }}
+  {{ ui.stat(t("activity.theses.field.target_weight"), pct(thesis.target_weight)) }}
+  {{ ui.stat(t("activity.theses.field.start_date"), date(thesis.start_date)) }}
+  {{ ui.stat(t("activity.theses.field.review_by"), date(thesis.review_by)) }}
+  {{ ui.stat(t("activity.theses.field.horizon"), thesis.horizon or MISSING) }}
+</div>
+
+<section class="block">
+  <h2>{{ t("activity.theses.why") }}</h2>
+  <div class="prose">{{ md(thesis.summary) }}</div>
+  {% if thesis.pillars %}
+  <h3>{{ t("activity.theses.pillars") }}</h3>
+  <ul>{% for pillar in thesis.pillars %}<li>{{ pillar }}</li>{% endfor %}</ul>
+  {% endif %}
+  <p class="muted small">{{ t("activity.theses.updated", time=datetime(thesis.updated_at)) }}</p>
+</section>
+
+<section class="block">
+  <h2>{{ t("activity.theses.field.conditions") }}</h2>
+  {% if conditions %}
+  {% if latest_check %}<p class="muted small">{{ t("activity.theses.checked_at", time=datetime(latest_check.checked_at)) }}</p>{% endif %}
+  <div class="table-wrap">
+  <table class="data">
+    <thead>
+      <tr>
+        <th scope="col">{{ t("activity.theses.cond.condition") }}</th>
+        <th scope="col">{{ t("activity.theses.cond.rule") }}</th>
+        <th scope="col">{{ t("activity.theses.cond.state") }}</th>
+        <th scope="col" class="num">{{ t("activity.theses.cond.observed") }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for cv in conditions %}
+      <tr>
+        <td>{{ cv.condition.description }}</td>
+        <td>{% if cv.text %}{{ cv.text }}{% else %}<span class="muted">{{ t("activity.theses.cond.kind_qualitative") }}</span>{% endif %}</td>
+        <td>
+          {% if cv.state is none %}<span class="muted">{{ t("activity.theses.cond.not_checked") }}</span>
+          {% else %}{{ ui.state_badge(t("activity.theses.cond_state." ~ cv.state), {"ok": "ok", "triggered": "bad", "unknown": "muted"}.get(cv.state, "muted")) }}{% if cv.state == "unknown" %} {{ ui.flag_badge("missing") }}{% endif %}{% endif %}
+          {% if cv.note %}<p class="muted small">{{ cv.note }}</p>{% endif %}
+        </td>
+        <td class="num">{{ cv.observed or MISSING }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">{{ t("activity.theses.no_conditions") }} <a href="/theses/{{ thesis.id }}/edit">{{ t("activity.theses.add_conditions") }}</a></p>
+  {% endif %}
+</section>
+
+<section class="block">
+  <h2>{{ t("activity.theses.history") }}</h2>
+  {% if checks %}
+  <div class="table-wrap">
+  <table class="data">
+    <thead>
+      <tr>
+        <th scope="col">{{ t("activity.theses.col.checked_at") }}</th>
+        <th scope="col">{{ t("activity.theses.col.state") }}</th>
+        <th scope="col">{{ t("activity.theses.col.checked_by") }}</th>
+        <th scope="col">{{ t("activity.theses.col.conditions") }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for ch in checks %}
+      <tr>
+        <td>{{ datetime(ch.checked_at) }}</td>
+        <td>{{ am.verdict_badge(ch.verdict|string) }}</td>
+        <td>{{ t("activity.theses.checked_by." ~ ch.checked_by) if t.has("activity.theses.checked_by." ~ ch.checked_by) else ch.checked_by }}</td>
+        <td>
+          {% set triggered = ch.conditions|selectattr("state", "equalto", "triggered")|list %}
+          {% set unknown = ch.conditions|selectattr("state", "equalto", "unknown")|list %}
+          {{ t("activity.theses.check_counts", triggered=triggered|length, unknown=unknown|length, total=ch.conditions|length) }}
+          {% if ch.rationale or ch.conditions %}
+          <details class="small">
+            <summary>{{ t("activity.theses.check_details") }}</summary>
+            {% if ch.rationale %}<div class="prose">{{ agent_md(ch.rationale, []) }}</div>{% endif %}
+            <ul class="plain">
+              {% for cc in ch.conditions %}
+              <li>{{ condition_names.get(cc.condition_id, t("activity.theses.cond.removed")) }}: {{ t("activity.theses.cond_state." ~ (cc.state|string)) }}{% if cc.note %} <span class="muted">({{ cc.note }})</span>{% endif %}</li>
+              {% endfor %}
+            </ul>
+          </details>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">{{ t("activity.theses.no_checks") }}</p>
+  {% endif %}
+</section>
+{% endblock %}

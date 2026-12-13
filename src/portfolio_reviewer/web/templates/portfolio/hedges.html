@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+{% import "macros/ui.html" as ui with context %}
+{% block title %}{{ t("portfolio.hedges.title") }}{% endblock %}
+
+{% macro trigger_value(tr, v) -%}
+{{ num(v, 2) if tr.id == "T5" else pct(v) }}
+{%- endmacro %}
+
+{% block content %}
+{% set heading = t("portfolio.risk.title") %}
+{% set tabs = [("risk", "/risk", "portfolio.tabs.risk"), ("hedges", "/risk/hedges", "portfolio.tabs.hedges")] %}
+{% if rv.run is none %}
+{% include "portfolio/_no_run.html" %}
+{% else %}
+{% include "portfolio/_run_bar.html" %}
+{% include "portfolio/_tabs.html" %}
+{% set hr = view.report if view else None %}
+<p class="muted small pf-note">
+  <span>{{ t("portfolio.hedges.not_advice") }}</span>
+  {% if hr %}{% if hr.risk_free is not none %}<span>· {{ t("portfolio.hedges.risk_free", rate=pct(hr.risk_free, 2)) }}</span>{% else %}<span>· {{ ui.flag_badge("missing") }} {{ t("portfolio.hedges.no_rate") }}</span>{% endif %}{% endif %}
+</p>
+{% if facts %}
+{% if not view %}
+<section class="block">{{ ui.section_missing("hedging", section_errors) }}</section>
+{% else %}
+{% if not hr.enabled %}
+<div class="empty">
+  <p class="empty-title">{{ t("portfolio.hedges.disabled") }}</p>
+  <p><a class="btn" href="/settings">{{ t("portfolio.hedges.open_settings") }}</a></p>
+</div>
+{% elif not view.suggestions %}
+<div class="empty"><p class="empty-title">{{ t("portfolio.hedges.none") }}</p></div>
+{% endif %}
+
+{% for s in view.suggestions %}
+{% set tg = s.target %}
+<section class="block" aria-labelledby="sug-{{ loop.index }}">
+  <div class="pf-head">
+    <h2 id="sug-{{ loop.index }}">{{ tg.label }}</h2>
+    {{ ui.state_badge(t("portfolio.hedges.target_kind." ~ tg.kind), "accent") }}
+    {% if s.status == "cooldown" %}{{ ui.state_badge(t("portfolio.hedges.cooldown"), "muted") }}{% endif %}
+  </div>
+  <p class="small">
+    <span class="num">{{ money(tg.value, ccy) }}</span> · {{ t("portfolio.hedges.of_nav", pct=pct(tg.weight)) }}
+    {% if tg.risk_share is not none %} · {{ t("portfolio.hedges.risk_share", pct=pct(tg.risk_share)) }}{% endif %}
+    {% if tg.members|length > 1 %} · <span class="muted">{{ tg.members.keys()|join(", ") }}</span>{% endif %}
+  </p>
+
+  <h3>{{ t("portfolio.hedges.why") }}</h3>
+  <ul class="plain">
+    {% for tr in s.triggers if tr.fired %}
+    <li>{{ ui.state_badge(tr.id, "warn") }} {{ t("portfolio.hedges.trigger." ~ tr.id, value=trigger_value(tr, tr.value), threshold=trigger_value(tr, tr.effective_threshold)) }}{% if tr.detail %} <span class="muted small">({{ view.scenario_titles.get(tr.detail, tr.detail) }})</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+
+  {% set ins = s.instrument %}
+  {% if ins %}
+  <h3>{{ t("portfolio.hedges.instrument") }}</h3>
+  <div class="stats">
+    {{ ui.stat(t("portfolio.hedges.hedge_with"), ins.symbol, t("portfolio.hedges.runners_up", symbols=s.runners_up|map(attribute="symbol")|join(", ")) if s.runners_up else None) }}
+    {{ ui.stat(t("portfolio.hedges.effectiveness"), pct(ins.he_oos, 0)) }}
+    {{ ui.stat(t("portfolio.hedges.beta"), num(ins.beta, 2)) }}
+    {% if s.sizing %}{{ ui.stat(t("portfolio.hedges.notional"), money(s.sizing.hedge_notional, ccy), t("portfolio.hedges.sizing", shares=s.sizing.shares, count=s.sizing.contracts.contracts, coverage=pct(s.sizing.contracts.coverage, 0))) }}{% endif %}
+  </div>
+  {% if s.contract_fallback %}<p class="muted small">{{ s.contract_fallback }}</p>{% endif %}
+  <h4>{{ t("portfolio.hedges.basis_risk") }}</h4>
+  <p class="small">
+    {{ t("portfolio.hedges.r2", r2=num(ins.r_squared, 2)) }}
+    · {{ t("portfolio.hedges.tracking_error", te=pct(ins.te_ann, 1)) }}
+    {% if s.idio_share is not none %} · {{ t("portfolio.hedges.idio_share", pct=pct(s.idio_share, 0)) }}{% endif %}
+    {% if ins.rolling_beta_min is not none %} · {{ t("portfolio.hedges.beta_range", low=num(ins.rolling_beta_min, 2), high=num(ins.rolling_beta_max, 2)) }}{% endif %}
+    {% if ins.beta_unstable %} {{ ui.flag_badge("unreliable") }} {{ t("portfolio.hedges.beta_unstable") }}{% endif %}
+  </p>
+  {% elif view.holding_funds.get(s.suggestion_id) %}
+  <p class="muted small">{{ t("portfolio.hedges.own_options_fund", symbol=view.holding_funds[s.suggestion_id]) }}</p>
+  {% else %}
+  <p class="muted small">{{ t("portfolio.hedges.own_options") }}</p>
+  {% endif %}
+
+  <div class="pf-head">
+    <h3>{{ t("portfolio.hedges.alternatives") }}</h3>
+    <span class="muted small">{% if s.expiry %}{{ t("portfolio.hedges.horizon", days=s.horizon_days, expiry=date(s.expiry)) }}{% else %}{{ t("portfolio.hedges.horizon_no_expiry", days=s.horizon_days) }}{% endif %}</span>
+  </div>
+  <div class="table-wrap">
+  <table class="data compact">
+    <thead><tr>
+      <th scope="col">{{ t("portfolio.hedges.col.alternative") }}</th>
+      <th scope="col">{{ t("portfolio.hedges.col.status") }}</th>
+      <th scope="col" class="num">{{ t("portfolio.hedges.col.cost_today", ccy=ccy) }}</th>
+      <th scope="col" class="num">{{ t("portfolio.hedges.col.carry", ccy=ccy) }}</th>
+      <th scope="col" class="num">{{ t("portfolio.hedges.col.max_loss", ccy=ccy) }}</th>
+      <th scope="col">{{ t("portfolio.hedges.col.protection") }}</th>
+      <th scope="col" class="num">{{ t("portfolio.hedges.col.capital", ccy=ccy) }}</th>
+      <th scope="col">{{ t("portfolio.hedges.col.scored") }}</th>
+    </tr></thead>
+    <tbody>
+      {% for a in s.alternatives %}
+      <tr>
+        <th scope="row">
+          {{ a.label }}
+          {% for tf in a.tax_flags %}
+          <details class="tax-flag">
+            <summary>{{ ui.state_badge(t("portfolio.hedges.tax_flag"), "warn") }}</summary>
+            <p class="small">{{ tf.message }} <span class="muted">{{ tf.citation }}</span></p>
+          </details>
+          {% endfor %}
+          {% for fl in a.flags %} {{ ui.flag_badge(fl) }}{% endfor %}
+        </th>
+        <td>
+          {{ ui.state_badge(t("portfolio.hedges.alt_status." ~ a.status), {"available": "ok", "over_budget": "warn", "refused": "bad", "not_evaluated": "muted"}.get(a.status, "muted")) }}
+          {% if a.reason %}<br><span class="muted small">{{ a.reason }}</span>{% endif %}
+        </td>
+        <td class="num">{{ money(a.cost_today, ccy, 0, true) }}</td>
+        <td class="num">{{ money(a.carry_per_year, ccy, 0, true) }}{% if a.carry_pct_nav is not none %}<br><span class="muted small">{{ t("portfolio.hedges.of_nav", pct=pct(a.carry_pct_nav, 2)) }}</span>{% endif %}</td>
+        <td class="num">{% if a.max_loss_unlimited %}{{ t("portfolio.hedges.unlimited") }}{% else %}{{ money(a.max_loss_hedge_leg, ccy) }}{% endif %}</td>
+        <td class="small">
+          {% if a.protection %}{% set pr = a.protection %}
+          {{ pr.underlier }} {{ num(pr.lower_price, 2) if pr.lower_price is not none else t("portfolio.hedges.no_bound") }} – {{ num(pr.upper_price, 2) if pr.upper_price is not none else t("portfolio.hedges.no_bound") }}
+          {% if pr.both_directions %}<br><span class="muted">{{ t("portfolio.hedges.removes_upside") }}</span>{% endif %}
+          {% if pr.upside_cap_price is not none %}<br><span class="muted">{{ t("portfolio.hedges.upside_cap", price=num(pr.upside_cap_price, 2)) }}</span>{% endif %}
+          {% else %}{{ MISSING }}{% endif %}
+        </td>
+        <td class="num">{{ money(a.capital_needed, ccy) }}</td>
+        <td class="small">
+          {% if a.claim %}
+          <details>
+            <summary>{{ date(a.claim.horizon_end) }}</summary>
+            <p>{{ a.claim.verification.statement }}</p>
+            <p class="muted">{{ t("portfolio.hedges.claim_frozen", date=date(a.claim.created_asof)) }}{% if a.claim.checkpoints %} · {{ t("portfolio.hedges.checkpoints") }} {% for d in a.claim.checkpoints %}{{ date(d) }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</p>
+            {% if a.claim.predictions.band_1sigma is not none %}<p>{{ t("portfolio.hedges.band", amount=money(a.claim.predictions.band_1sigma, ccy)) }}</p>{% endif %}
+            {% if a.claim.predictions.cost_if_no_condition is not none %}<p>{{ t("portfolio.hedges.cost_if_not", amount=money(a.claim.predictions.cost_if_no_condition, ccy, 0, true)) }}</p>{% endif %}
+          </details>
+          {% else %}{{ MISSING }}{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if s.options_note %}<p class="muted small">{{ s.options_note }}</p>{% endif %}
+
+  {% if s.overlap %}
+  <details class="option">
+    <summary>{{ t("portfolio.hedges.overlap_title") }} <span class="badge num">{{ s.overlap|length }}</span></summary>
+    <ul class="plain small">
+      {% for o in s.overlap %}
+      <li>{{ o.fund }}: {{ t("portfolio.hedges.overlap." ~ o.verdict) }}{% if o.partial %} {{ ui.flag_badge("partial") }}{% endif %}</li>
+      {% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+  {% set notes = view.notes.get(s.suggestion_id, []) %}
+  {% if notes or s.flags %}
+  <details class="option">
+    <summary>{{ t("portfolio.hedges.notes") }} <span class="badge num">{{ notes|length + s.flags|length }}</span></summary>
+    <ul class="small">{% for n in notes %}<li>{{ n }}</li>{% endfor %}{% for fl in s.flags %}<li>{{ ui.flag_badge(fl) }}</li>{% endfor %}</ul>
+  </details>
+  {% endif %}
+</section>
+{% endfor %}
+
+<section class="block" aria-labelledby="ne-h">
+  <h2 id="ne-h">{{ t("portfolio.hedges.not_evaluated") }}</h2>
+  {% if view.not_evaluated %}
+  <ul class="plain">
+    {% for item in view.not_evaluated %}
+    <li>{{ ui.flag_badge(item.flag) }} {{ item.note.message }}</li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">{{ t("portfolio.hedges.all_evaluated") }}</p>
+  {% endif %}
+  {% if view.other_targets %}
+  <details class="option">
+    <summary>{{ t("portfolio.hedges.other_targets") }} <span class="badge num">{{ view.other_targets|length }}</span></summary>
+    <div class="table-wrap">
+    <table class="data compact">
+      <thead><tr>
+        <th scope="col">{{ t("portfolio.hedges.col.target") }}</th>
+        <th scope="col" class="num">{{ t("portfolio.hedges.col.weight") }}</th>
+        <th scope="col">{{ t("portfolio.hedges.col.result") }}</th>
+      </tr></thead>
+      <tbody>
+        {% for a in view.other_targets %}
+        <tr>
+          <th scope="row">{{ a.target.label }}</th>
+          <td class="num">{{ pct(a.target.weight) }}</td>
+          {% set result = t("portfolio.hedges.qualified") if a.qualified else t("portfolio.hedges.not_qualified") %}
+          <td class="small">{{ t("portfolio.hedges.result_reason", result=result, reason=a.reason) if a.reason else result }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </details>
+  {% endif %}
+  {% if view.report_notes %}
+  <details class="option">
+    <summary>{{ t("portfolio.hedges.notes") }} <span class="badge num">{{ view.report_notes|length }}</span></summary>
+    <ul>{% for item in view.report_notes %}<li>{% if item.flag %}{{ ui.flag_badge(item.flag) }} {% endif %}{{ item.note.message }}</li>{% endfor %}</ul>
+  </details>
+  {% endif %}
+  {% if view.disclaimers %}
+  <details class="option">
+    <summary>{{ t("portfolio.hedges.disclaimer") }}</summary>
+    {% for d in view.disclaimers %}<p class="muted small">{{ d }}</p>{% endfor %}
+  </details>
+  {% endif %}
+</section>
+{% endif %}
+{% endif %}
+{% endif %}
+{% endblock %}

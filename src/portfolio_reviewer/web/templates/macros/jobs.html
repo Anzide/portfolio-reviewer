@@ -1,0 +1,55 @@
+{#-
+  Job progress panel. Import with context:
+      {% import "macros/jobs.html" as jobs with context %}
+
+  job_panel(view=jobs_view, next_path="/jobs", kinds=("sync", "manual", "scoring"))
+      Buttons that start a job, the stages of the running (or last) job with
+      their state and message, and the result or error in plain words.
+      ``jobs_view`` is in every template's context. While a job runs, the
+      panel's script polls /jobs/state.json and reloads the page when the
+      job ends.
+-#}
+{% import "macros/ui.html" as ui with context %}
+
+{% macro _tone(status) -%}
+{{ {"ok": "ok", "partial": "warn", "failed": "bad", "running": "accent", "skipped": "muted"}.get(status, "muted") }}
+{%- endmacro %}
+
+{% macro job_panel(view=jobs_view, next_path="/jobs", kinds=("sync", "manual", "scoring")) -%}
+<section class="job-panel" data-job-panel data-running="{{ 'true' if view.running else 'false' }}" data-state-url="/jobs/state.json" aria-live="polite">
+  <div class="job-actions">
+    {% for kind in kinds %}
+    <form method="post" action="/jobs/start">
+      {{ ui.csrf_field() }}
+      <input type="hidden" name="kind" value="{{ kind }}">
+      <input type="hidden" name="next" value="{{ next_path }}">
+      <button type="submit" class="btn{% if kind == 'manual' %} btn-primary{% endif %}"{% if view.running %} disabled{% endif %}>{{ t("shell.jobs.start." ~ kind) }}</button>
+    </form>
+    {% endfor %}
+  </div>
+  {% if view.job %}
+  {% set job = view.job %}
+  <p class="job-summary">
+    <strong>{{ job.kind_label }}</strong>
+    <span class="badge tone-{{ _tone(job.status) }}" data-job-status>{{ job.status_label }}</span>
+    <span data-job-summary>{{ job.summary }}</span>
+  </p>
+  <ol class="stages" data-job-stages>
+    {% for stage in job.stages %}
+    <li class="stage">
+      <span class="stage-label">{{ stage.label }}</span>
+      <span class="badge tone-{{ _tone(stage.status) }}">{{ stage.status_label }}</span>
+      <span class="stage-msg">{{ stage.message }}</span>
+    </li>
+    {% endfor %}
+  </ol>
+  <p class="notice notice-bad" role="alert" data-job-error{% if not job.error %} hidden{% endif %}>{{ job.error or "" }}</p>
+  {% else %}
+  <p class="job-summary">
+    <span class="badge tone-muted" data-job-status>{{ t("shell.jobs.idle") }}</span>
+    <span data-job-summary></span>
+  </p>
+  <ol class="stages" data-job-stages></ol>
+  {% endif %}
+</section>
+{%- endmacro %}
