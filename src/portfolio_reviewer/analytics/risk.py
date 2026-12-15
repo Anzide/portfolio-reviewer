@@ -1,6 +1,7 @@
 """Covariance, clustering and risk decomposition.
 
-Method (research ``analytics-method.md`` sections 2.2-2.5, 6, 7):
+Method (docs/METHODOLOGY.md, section 3 "Risk: covariance, contributions and
+clusters"):
 
 * **Covariance.** Daily simple returns over a 1-year window, Ledoit-Wolf
   shrinkage toward the constant-correlation target with the 1/T sample matrix,
@@ -17,10 +18,9 @@ Method (research ``analytics-method.md`` sections 2.2-2.5, 6, 7):
 
   The anchor joins the shrinkage sample, and the position covariance is
   ``A S_anchor A' + diag(residual variances)``, which is positive
-  semi-definite by construction. This is a one-factor version of the
-  research's factor-model fill-in; its cross-covariance with other positions
-  uses the anchor's sample covariance rather than factor betas of the core
-  assets.
+  semi-definite by construction. This is a one-factor fill-in; its
+  cross-covariance with other positions uses the anchor's sample covariance
+  rather than factor betas of the core assets.
 * **Decomposition.** ``sigma_p = sqrt(w' S w)``, marginal ``(S w)_i / sigma_p``,
   component ``w_i (S w)_i / sigma_p`` (sums to ``sigma_p``), percentage
   ``component / sigma_p`` (sums to 1; negative for hedges).
@@ -188,8 +188,8 @@ MESSAGES: dict[str, Text] = {
 
 
 class RiskParams(Model):
-    """Parameters of :func:`compute_risk`. Defaults follow the research; the
-    thresholds are judgment calls, not standards."""
+    """Parameters of :func:`compute_risk`. The thresholds are judgment calls,
+    not standards."""
 
     returns: ReturnsParams = Field(default_factory=ReturnsParams)
     benchmark: str = "SPY"

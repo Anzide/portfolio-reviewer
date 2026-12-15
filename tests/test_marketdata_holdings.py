@@ -1,8 +1,7 @@
 """Issuer daily holdings files (SPDR, VanEck) against synthetic spreadsheets.
 
 The workbooks are built here with made-up funds and values, laid out like the
-real files described in data/research/market-data.md section 3.6 (header
-cells, metadata rows, trailing disclaimers).
+real files (header cells, metadata rows, trailing disclaimers).
 """
 
 import io
@@ -364,7 +363,7 @@ def test_from_config_needs_the_sec_contact_address():
     assert SpdrHoldingsProvider.from_config(config, http).is_configured() is True
 
 
-# -- review fixes --------------------------------------------------------------------------
+# -- unreadable workbooks and unknown series -----------------------------------------------
 
 
 def broken_sheet(content: bytes) -> bytes:

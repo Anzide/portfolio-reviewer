@@ -1,4 +1,4 @@
-"""Market-implied stress signals from free sources the research verified.
+"""Market-implied stress signals from free sources.
 
 =========================  ==================================================  ===============
 source id                  what / where                                        access
@@ -16,8 +16,8 @@ Every observation is stored as one ``STRESS_SIGNAL`` event keyed
 observation whose state differs from the last alerted state carries
 ``payload["alert"]`` (``"escalation"`` or ``"easing"``) and a raised severity.
 
-Alert rule (research 7.3)
--------------------------
+Alert rule
+----------
 Each reading gets a state, ``normal`` / ``elevated`` / ``extreme`` (or
 ``unknown`` when there is not enough history to judge). Replaying the fetched
 history from ``replay_days`` before the query window:
@@ -63,16 +63,17 @@ current one (the current reading included). A percentile needs at least
 ``min_window_obs`` readings; with fewer the state is ``unknown`` and the
 payload says why (``not_evaluated``).
 
-Licences: the ICE BofA series are "for your internal use only" (ICE Data via
-FRED) and are marked ``internal_use_only``; nothing here is ever redistributed
+Licences: the ICE BofA spreads, Moody's Baa spread and Cboe VIX are copyrighted
+series that FRED republishes with permission; they are marked
+``internal_use_only`` and cite their owner. Nothing here is ever redistributed
 or bundled, only stored in the user's own database. FRED's terms prefer the
 keyed API over scraping the graph CSV, so the API is used whenever the user
 configured a FRED key; the UI must then show ``FRED_API_NOTICE``.
 
-Not covered (said here because the research lists them): single-name option
-skew needs Yahoo option chains (terms-restricted), FINRA Reg SHO daily short
-*volume* is noisy market-maker flow rather than short interest, and TRACE bond
-aggregates need a per-user FINRA account. None of them is fetched.
+Not covered: single-name option skew needs Yahoo option chains
+(terms-restricted), FINRA Reg SHO daily short *volume* is noisy market-maker
+flow rather than short interest, and TRACE bond aggregates need a per-user
+FINRA account. None of them is fetched.
 """
 
 from __future__ import annotations
@@ -273,7 +274,10 @@ class StressSeriesSpec:
         return self.series_id
 
 
-_ICE = "ICE Data Indices, LLC, via FRED (internal use only, not for redistribution)"
+_INTERNAL_USE = "via FRED (internal use only, not for redistribution)"
+_ICE = f"ICE Data Indices, LLC, {_INTERNAL_USE}"
+_MOODYS = f"Moody's, {_INTERNAL_USE}"
+_CBOE_VIA_FRED = f"Chicago Board Options Exchange, {_INTERNAL_USE}"
 
 FRED_SERIES: tuple[StressSeriesSpec, ...] = (
     StressSeriesSpec(
@@ -330,7 +334,8 @@ FRED_SERIES: tuple[StressSeriesSpec, ...] = (
         elevated=0.90,
         extreme=0.98,
         window_years=20,
-        attribution="Moody's via FRED",
+        licence=Licence.INTERNAL_USE_ONLY,
+        attribution=_MOODYS,
     ),
     StressSeriesSpec(
         series_id="VIXCLS",
@@ -341,7 +346,8 @@ FRED_SERIES: tuple[StressSeriesSpec, ...] = (
         elevated=0.90,
         extreme=0.98,
         window_years=10,
-        attribution="Cboe via FRED",
+        licence=Licence.INTERNAL_USE_ONLY,
+        attribution=_CBOE_VIA_FRED,
     ),
     StressSeriesSpec(
         series_id="T10Y2Y",
@@ -1170,7 +1176,7 @@ def parse_finra_short_interest(data: Any) -> list[ShortInterestRow]:
 def settlement_dates(year: int, month: int) -> tuple[date, date]:
     """FINRA short-interest settlement dates of a month: the trading day on or
     before the 15th and the trading day on or before the month end. (Derived
-    from the published dates seen in research: 2026-08-14, 10-15, 10-30, 11-13,
+    from the published dates seen when checked: 2026-08-14, 10-15, 10-30, 11-13,
     11-30, 12-15, 12-31; FINRA's own calendar is authoritative.)"""
     mid = previous_trading_day_on_or_before(date(year, month, 15))
     nxt = date(year + 1, 1, 1) if month == 12 else date(year, month + 1, 1)
@@ -1571,9 +1577,9 @@ def build_stress_sources(
     store: Store | None = None,
     lang: str = "en",
 ) -> list[FredStressSource | ShortInterestSource | CboeIndexSource]:
-    """The stress sources in the research's default order (FRED, FINRA short
-    interest, Cboe). FRED uses its API when ``api_keys["fred"]`` is set and the
-    keyless CSV otherwise."""
+    """The stress sources in the default order (docs/DATA_SOURCES.md, "Event
+    sources"): FRED, FINRA short interest, Cboe. FRED uses its API when
+    ``api_keys["fred"]`` is set and the keyless CSV otherwise."""
     fred_key = ((api_keys or {}).get("fred") or "").strip()
     return [
         FredStressSource(http, api_key=fred_key, lang=lang),

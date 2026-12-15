@@ -137,12 +137,21 @@ applies at once.
 housekeeping, risk, hedges; `activity`: events, theses, alerts, scorecard,
 runs) and are registered in `web/routes/__init__.py`, whose docstring explains
 how to add one. Templates are in `web/templates/<area>/`, text in
-`web/locales/<area>.<lang>.json`.
+`web/locales/<area>.<lang>.json`, and styles in `web/static/app.css` (shared)
+and `web/static/<area>.css`, which `templates/base.html` loads for every area
+it names.
 
 `web/security.py` keeps the server local: the `Host` header must be a loopback
-name, unsafe requests need a CSRF token and a same-origin `Origin`/`Referer`,
-and responses carry a strict content security policy and no caching. Pages
-read the latest stored run; they never compute numbers themselves.
+name, every request (`GET` included) whose `Sec-Fetch-Site` is `cross-site` or
+`same-site` is refused, unsafe requests also need a CSRF token and a
+same-origin `Origin`/`Referer`, and responses carry a strict content security
+policy and no caching. In text an agent wrote, a link stays clickable only
+when it points at a document the app itself fetched for the run (an event or
+exhibit URL in its facts, `agents.validate.fetched_document_urls`); any other
+address is shown as plain text (`web/render.py`). Pages
+read the latest stored run. They format, select and scale its stored results
+(for example a share of net liquidation shown in money, or the worst of the
+stored scenarios), and compute no analytics.
 
 ## Conventions
 

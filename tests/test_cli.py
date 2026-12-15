@@ -15,7 +15,6 @@ from portfolio_reviewer import cli
 from portfolio_reviewer.brokers import make_adapter
 from portfolio_reviewer.config import Config
 from portfolio_reviewer.store.db import RunKind, RunStatus, Store
-from portfolio_reviewer.web.routes.shell import _EMAIL_RE
 
 FIXTURES = Path(__file__).parent / "fixtures"
 runner = CliRunner()
@@ -34,7 +33,14 @@ def invoke(home: Path, *args: str):
     return runner.invoke(cli.app, ["--home", str(home), *args])
 
 
-def test_init_creates_config_and_prints_next_steps_in_chinese(home):
+@pytest.fixture
+def accept_placeholder_email(monkeypatch):
+    """Let a documentation address stand in for a real contact email, so the
+    tests store one without naming anybody's address."""
+    monkeypatch.setattr(cli, "is_placeholder_email", lambda address: False)
+
+
+def test_init_creates_config_and_prints_next_steps_in_chinese(home, accept_placeholder_email):
     result = invoke(home, "init", "--language", "zh", "--contact-email", "admin@example.com")
     assert result.exit_code == 0, result.output
     config = Config.load(home)
@@ -53,8 +59,24 @@ def test_init_accept_yahoo_terms(home):
     assert result.exit_code == 0, result.output
     assert Config.load(home).marketdata.yahoo_consent is True
     assert "Yahoo Finance has no official API" in result.output
+    assert "forbid automated collection without permission" in result.output
+    assert "presents itself to Yahoo as a Chrome browser" in result.output
+    assert "at your own risk" in result.output and "personal use only" in result.output
     bad = invoke(home, "init", "--language", "fr")
     assert bad.exit_code != 0
+    invoke(home, "init", "--language", "zh")
+    chinese = invoke(home, "init", "--accept-yahoo-terms")
+    assert "禁止未经许可的自动采集" in chinese.output and "风险由你自行承担" in chinese.output
+    assert "Chrome 浏览器" in chinese.output
+
+
+def test_accept_yahoo_terms_help_states_the_terms():
+    option = next(p for p in _help("init").params if p.name == "accept_yahoo_terms")
+    assert "no official API" in option.help
+    assert "forbid automated collection without permission" in option.help
+    assert "presents itself to Yahoo as a Chrome browser" in option.help
+    assert "at your own risk" in option.help and "personal use only" in option.help
+    assert "restrict" not in option.help
 
 
 def test_status_and_sync(home):
@@ -64,6 +86,11 @@ def test_status_and_sync(home):
     assert result.exit_code == 0, result.output
     assert "Broker: CSV files (ready)" in result.output
     assert "Last snapshot: none" in result.output
+    assert "Last review: none\n" in result.output and "(-)" not in result.output
+    invoke(home, "init", "--language", "zh")
+    chinese = invoke(home, "status")
+    assert "最近复盘：无\n" in chinese.output and "（-）" not in chinese.output
+    invoke(home, "init", "--language", "en")
     sync = invoke(home, "sync")
     assert sync.exit_code == 0, sync.output
     assert f"Synced: 4 positions as of {AS_OF.isoformat()}, 1 new trades." in sync.output
@@ -136,7 +163,7 @@ def test_serve_listens_on_loopback_only(home, monkeypatch):
     assert "Refusing to listen on 0.0.0.0" in refused.output
     assert "localhost" in refused.output
     flag = invoke(home, "serve", "--host", "0.0.0.0", "--allow-remote")
-    assert flag.exit_code != 0 and calls == []  # the option no longer exists
+    assert flag.exit_code != 0 and calls == []  # there is no such option
     local = invoke(home, "serve", "--port", "9000")
     assert local.exit_code == 0, local.output
     assert calls == [{"host": "127.0.0.1", "port": 9000, "log_level": "info"}]
@@ -235,8 +262,7 @@ def test_broken_config_ends_every_command_with_a_short_message(home, monkeypatch
     assert path.read_text("utf-8") == body  # never written over
 
 
-def test_contact_email_is_checked_like_the_web_forms(home):
-    assert cli.EMAIL_RE.pattern == _EMAIL_RE.pattern
+def test_contact_email_is_checked_like_the_web_forms(home, accept_placeholder_email):
     bad = invoke(home, "init", "--language", "zh", "--contact-email", "not an address")
     assert bad.exit_code == 2
     assert "不是有效的电子邮件地址" in bad.output and "--contact-email" in bad.output
@@ -245,6 +271,103 @@ def test_contact_email_is_checked_like_the_web_forms(home):
     again = invoke(home, "init", "--contact-email", "admin@")
     assert again.exit_code == 2 and "Not an email address: admin@" in again.output
     assert Config.load(home).general.contact_email == "admin@example.com"
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "you@example.com",
+        "admin@EXAMPLE.ORG",
+        "a@example.net",
+        "a@mail.example.com",
+        "a@portfolio.test",
+        "a@nowhere.invalid",
+        "a@site.example",
+        "a@host.localhost",
+        "a@example.com.",
+    ],
+)
+def test_init_refuses_a_placeholder_contact_email(home, address):
+    result = invoke(home, "init", "--contact-email", address)
+    assert result.exit_code == 2
+    assert f"{address} is a placeholder" in result.output
+    assert "sent to sec.gov and bls.gov and must be real" in result.output
+    assert not Config.path_in(home).exists()  # nothing saved
+    invoke(home, "init", "--language", "zh")
+    chinese = invoke(home, "init", "--contact-email", address)
+    assert chinese.exit_code == 2 and "是示例地址" in chinese.output
+    assert Config.load(home).general.contact_email == ""
+
+
+def test_placeholder_email_domains():
+    for address in ("a@example.com", "a@sub.example.org", "a@x.test", "a@x.invalid"):
+        assert cli.is_placeholder_email(address), address
+    # Only the reserved names themselves and their subdomains, not names that
+    # merely end in the same letters.
+    for address in ("a@notexample", "a@contest", "a@invalidate", "a@mylocalhost"):
+        assert not cli.is_placeholder_email(address), address
+
+
+def test_home_works_before_and_after_the_command(tmp_path, monkeypatch):
+    for env in ("PFR_IBKR_FLEX_TOKEN", "PFR_IBKR_FLEX_QUERY_ID", "ANTHROPIC_API_KEY", "PFR_HOME"):
+        monkeypatch.delenv(env, raising=False)
+    seen: list[Path] = []
+
+    def factory(h: Path):
+        seen.append(h)
+        return make_engine(h, llm=None)
+
+    monkeypatch.setattr(cli, "ENGINE_FACTORY", factory)
+    before, after, both = tmp_path / "before", tmp_path / "after", tmp_path / "both"
+    assert runner.invoke(cli.app, ["--home", str(before), "init"]).exit_code == 0
+    assert Config.path_in(before).exists()
+    result = runner.invoke(cli.app, ["init", "--home", str(after), "--language", "zh"])
+    assert result.exit_code == 0, result.output
+    assert Config.load(after).general.language == "zh"
+    # Given in both places, the one after the command is used.
+    result = runner.invoke(cli.app, ["--home", str(before), "init", "--home", str(both)])
+    assert result.exit_code == 0, result.output
+    assert Config.path_in(both).exists() and seen[-1] == both.resolve()
+    # Every command takes it after its name. The imports open the store
+    # themselves; the first one also makes the CSV file the broker.
+    positions = str(FIXTURES / "csv" / "positions.csv")
+    flex = str(FIXTURES / "ibkr_flex" / "activity_basic.xml")
+    for args in (["import-csv", positions], ["import-flex-xml", flex]):
+        result = runner.invoke(cli.app, [*args, "--home", str(after)])
+        assert result.exit_code == 0, (args, result.output)
+        assert "已导入" in result.output, (args, result.output)
+    assert len(Store(Config.db_path_in(after)).account_ids()) == 2
+    for args in (["status"], ["sync"], ["review", "--no-llm"], ["score"]):
+        seen.clear()
+        result = runner.invoke(cli.app, [*args, "--home", str(after)])
+        assert result.exit_code == 0, (args, result.output)
+        assert seen and set(seen) == {after.resolve()}, (args, seen)
+    apps: list[Path | None] = []
+    monkeypatch.setattr("portfolio_reviewer.web.app.create_app", lambda h: apps.append(h))
+    monkeypatch.setattr("uvicorn.run", lambda app, **kw: None)
+    served = runner.invoke(cli.app, ["serve", "--home", str(after)])
+    assert served.exit_code == 0, served.output
+    assert apps == [after.resolve()]
+    # A later run without --home uses the default folder again.
+    monkeypatch.setenv("PFR_HOME", str(tmp_path / "env-home"))
+    runner.invoke(cli.app, ["status"])
+    assert seen[-1] == (tmp_path / "env-home").resolve()
+
+
+def test_help_shows_flags_without_a_value_type():
+    for args in (["--help"], ["review", "--help"], ["init", "--help"], ["serve", "--help"]):
+        result = runner.invoke(cli.app, args)
+        assert result.exit_code == 0, result.output
+        assert "<bool>" not in result.output, (args, result.output)
+        assert "--help" in result.output
+    review = runner.invoke(cli.app, ["review", "--help"]).output
+    assert any(
+        line.split() == ["--no-llm", *"Do not call any model; rule findings only.".split()]
+        for line in review.splitlines()
+    ), review
+    # The command list shows whole sentences, never a cut-off one.
+    listing = runner.invoke(cli.app, ["--help"]).output.split("Commands:")[1]
+    assert "..." not in listing, listing
 
 
 def _help(command: str) -> typer.core.TyperCommand:

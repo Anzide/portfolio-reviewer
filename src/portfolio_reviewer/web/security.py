@@ -6,15 +6,21 @@ machine. ``SecurityMiddleware`` enforces that on every request:
 * **Host check.** The ``Host`` header must be a loopback name (``localhost``,
   ``*.localhost``, ``127.0.0.1``, ``[::1]``). This defeats DNS rebinding: a
   web page whose own domain resolves to 127.0.0.1 still sends its own name.
-* **CSRF.** Every request gets a random session id in an ``HttpOnly``,
-  ``SameSite=Strict`` cookie. The token a form must send back is an HMAC of
-  that id under a per-process secret, so it cannot be computed without reading
-  one of our pages, and it stops working when the server restarts. Every
-  unsafe request (POST, PUT, PATCH, DELETE) must carry the token, either as the
-  form field ``csrf_token`` or as the ``X-CSRF-Token`` header.
-* **Origin check.** An unsafe request is refused when ``Sec-Fetch-Site`` says
-  it came from another site or origin, or when its ``Origin`` (or, without
-  one, its ``Referer``) is not this server.
+* **CSRF.** Every request that passes the host and fetch-metadata checks gets
+  a random session id in an ``HttpOnly``, ``SameSite=Strict`` cookie. The
+  token a form must send back is an HMAC of that id under a per-process
+  secret, so it cannot be computed without reading one of our pages, and it
+  stops working when the server restarts. Every unsafe request (POST, PUT,
+  PATCH, DELETE) must carry the token, either as the form field
+  ``csrf_token`` or as the ``X-CSRF-Token`` header.
+* **Fetch metadata.** Any request, ``GET`` included, is refused when the
+  browser's ``Sec-Fetch-Site`` header says another site or origin started it
+  (anything but ``same-origin`` or ``none``). Another web page can then
+  neither load a page (which may start the model backend status check) nor
+  embed one. A request without the header (an older browser, a command-line
+  client) passes this check.
+* **Origin check.** An unsafe request is also refused when its ``Origin``
+  (or, without one, its ``Referer``) is not this server.
 * **Headers.** No framing, no MIME sniffing, a content security policy that
   allows only same-origin scripts, styles and images (inline SVG is part of
   the document and needs nothing), no caching of pages (they hold portfolio
@@ -155,12 +161,16 @@ def _same_origin(url: str, scope: Scope, host: str) -> bool:
     return parts.scheme == scheme and parts.netloc.lower() == host.lower()
 
 
+def fetch_site_allowed(scope: Scope) -> bool:
+    """The fetch-metadata rule for every request (see the module docstring)."""
+    fetch_site = (_header(scope, b"sec-fetch-site") or "").strip().lower()
+    return fetch_site in ("", "same-origin", "none")
+
+
 def origin_allowed(scope: Scope) -> bool:
-    """The origin rules for an unsafe request (see the module docstring)."""
+    """The ``Origin`` / ``Referer`` rule for an unsafe request (see the module
+    docstring); the fetch-metadata rule is checked before it."""
     host = _header(scope, b"host") or ""
-    fetch_site = (_header(scope, b"sec-fetch-site") or "").lower()
-    if fetch_site and fetch_site not in ("same-origin", "none"):
-        return False
     origin = _header(scope, b"origin")
     if origin is not None:
         return origin != "null" and _same_origin(origin, scope, host)
@@ -202,11 +212,20 @@ class SecurityMiddleware:
         state = scope.setdefault("state", {})
         state["csrf_token"] = self.csrf.token_for(session)
         path = scope.get("path", "")
-        send = self._wrap_send(send, session if new_cookie else None, path)
 
+        # A refused request gets no session cookie, so a link on another site
+        # cannot replace the session (and the form tokens) of open pages.
         if not is_loopback_host(_header(scope, b"host")):
-            await self._reject(scope, receive, send, 400, Rejection.HOST)
+            await self._reject(
+                scope, receive, self._wrap_send(send, None, path), 400, Rejection.HOST
+            )
             return
+        if not fetch_site_allowed(scope):
+            await self._reject(
+                scope, receive, self._wrap_send(send, None, path), 403, Rejection.ORIGIN
+            )
+            return
+        send = self._wrap_send(send, session if new_cookie else None, path)
         if scope.get("method", "GET").upper() in SAFE_METHODS:
             await self.app(scope, receive, send)
             return

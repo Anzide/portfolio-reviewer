@@ -285,6 +285,7 @@
         "anchor_unavailable": "its stand-in series has too little history"
       },
       "notes": "Data and method notes",
+      "fx_source": "FX: ECB reference rates via Frankfurter; Yahoo Finance where missing",
       "worst": "Worst scenario"
     },
     "factors": {

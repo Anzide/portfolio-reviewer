@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   SYNTHETIC Activity Flex statement (test fixture). Every account number, ID, quantity, price and
-  amount is invented. Shape follows data/research/ibkr-flex.md, with the cross-check corrections:
+  amount is invented. Shape follows IBKR's Activity Flex Query output, including:
   * ChangeInNAV carries only the "Realized & Unrealized" mode attributes (a real file never has both
     mtm and realized/changeInUnrealized);
   * CashReportCurrency rows carry levelOfDetail (BaseCurrency for BASE_SUMMARY, Currency otherwise);

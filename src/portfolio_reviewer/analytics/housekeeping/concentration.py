@@ -1,6 +1,6 @@
 """Concentration and sizing housekeeping checks.
 
-Rules and test cases: ``data/research/housekeeping-rules.md`` sections 7 and 9.
+Summary for users: docs/METHODOLOGY.md, section 8 "Account housekeeping and rule checks".
 
 Exposure per name (market symbol, options merged into their underlying):
 stock, ETF, fund and other directly held positions at market value in base
@@ -13,27 +13,27 @@ and listed as not evaluated. Futures are left out (their market value is not
 their exposure). The share of a name is its larger side (long parts or short
 parts) over net liquidation; the net figure is reported too.
 
-Checks (research ids in brackets):
+Checks:
 
-* ``concentration.single_name`` [CC-1]: ``info`` above
+* ``concentration.single_name``: ``info`` above
   ``ReviewConfig.single_name_watch`` (10%), ``warning`` above
   ``ReviewConfig.single_name_warning`` (20%), ``critical`` above 35%. Broad
   index trackers (``HousekeepingExtras.broad_index_symbols``) and cash-like
   funds are exempt.
-* ``concentration.cluster`` [CC-2]: groups of holdings that move together, as
+* ``concentration.cluster``: groups of holdings that move together, as
   plain data from the risk report (``HousekeepingExtras.clusters``). ``info``
   above 25%, ``warning`` above 40%, on the members' larger sides; the net
   share (the risk section's cluster weight) is reported next to it.
-* ``concentration.leftovers`` [CC-3]: tiny positions, fractional shares, option
+* ``concentration.leftovers``: tiny positions, fractional shares, option
   positions worth under $5, and small positions untouched for over a year.
   ``info``.
-* ``concentration.no_thesis`` [CC-4]: held names without an active thesis.
+* ``concentration.no_thesis``: held names without an active thesis.
   ``warning`` above 5% of net liquidation, one ``info`` for the rest. A name
   with an option whose delta cannot be computed has no known share: it gets
   its own ``warning`` saying so (with the options' market value, labelled as
   not being the exposure) unless the part that can be valued is already above
   5%.
-* ``concentration.stale_thesis`` [CC-5]: a thesis not reviewed for 180 days or
+* ``concentration.stale_thesis``: a thesis not reviewed for 180 days or
   past its review-by date. ``info``.
 """
 
@@ -188,13 +188,12 @@ def _nlv_not_positive(ctx: HousekeepingContext, check_id: str) -> CheckOutput:
     )
 
 
-# -- CC-1 single name -----------------------------------------------------------
+# -- concentration.single_name: single name -------------------------------------
 
 
 @register_check(
     CHECK_SINGLE,
     family=CheckFamily.CONCENTRATION,
-    research_ids=("CC-1",),
     params={"critical_above": 0.35},
     description={"en": "Single-name concentration", "zh": "单一标的集中度"},
 )
@@ -294,13 +293,12 @@ def _signed_pct(value: float) -> str:
     return text if text.startswith("-") else "+" + text
 
 
-# -- CC-2 clusters --------------------------------------------------------------
+# -- concentration.cluster: clusters --------------------------------------------
 
 
 @register_check(
     CHECK_CLUSTER,
     family=CheckFamily.CONCENTRATION,
-    research_ids=("CC-2",),
     params={"info_above": 0.25, "warning_above": 0.40},
     description={"en": "Cluster concentration", "zh": "相关持仓群的集中度"},
 )
@@ -365,13 +363,12 @@ def check_cluster(ctx: HousekeepingContext) -> Iterator[CheckOutput]:
         )
 
 
-# -- CC-3 leftovers -------------------------------------------------------------
+# -- concentration.leftovers: leftovers -----------------------------------------
 
 
 @register_check(
     CHECK_LEFTOVERS,
     family=CheckFamily.CONCENTRATION,
-    research_ids=("CC-3",),
     params={
         "min_value": 100.0,
         "min_share": 0.001,
@@ -480,13 +477,12 @@ def check_leftovers(ctx: HousekeepingContext) -> Iterator[CheckOutput]:
     )
 
 
-# -- CC-4 no thesis -------------------------------------------------------------
+# -- concentration.no_thesis: no thesis -----------------------------------------
 
 
 @register_check(
     CHECK_NO_THESIS,
     family=CheckFamily.CONCENTRATION,
-    research_ids=("CC-4",),
     params={"warning_share": 0.05},
     description={"en": "Positions without a thesis", "zh": "没有记录投资逻辑的持仓"},
 )
@@ -584,9 +580,10 @@ def _no_thesis_size_unknown(
     warn: float,
     base: str,
 ) -> CheckResult:
-    """CC-4 for a name whose exposure cannot be measured because some of its
-    options have no delta. The options' market value is shown, labelled as not
-    being their exposure; the warning level is kept because the size is unknown."""
+    """``concentration.no_thesis`` for a name whose exposure cannot be measured
+    because some of its options have no delta. The options' market value is
+    shown, labelled as not being their exposure; the warning level is kept
+    because the size is unknown."""
     keys = set(unpriced)
     option_value = sum(p.market_value_base for p in ctx.snapshot.positions if p.key in keys)
     body = ctx.tr(
@@ -616,13 +613,12 @@ def _no_thesis_size_unknown(
     )
 
 
-# -- CC-5 stale thesis ----------------------------------------------------------
+# -- concentration.stale_thesis: stale thesis -----------------------------------
 
 
 @register_check(
     CHECK_STALE_THESIS,
     family=CheckFamily.CONCENTRATION,
-    research_ids=("CC-5",),
     params={"max_age_days": 180},
     description={"en": "Stale thesis", "zh": "过久未复查的投资逻辑"},
 )

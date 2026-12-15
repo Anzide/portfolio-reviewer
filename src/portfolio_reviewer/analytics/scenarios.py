@@ -1,6 +1,6 @@
 """Scenario and stress tests: hypothetical factor shocks and historical replays.
 
-Method (research ``analytics-method.md`` sections 4, 7, 8 and the cross-check):
+Method (docs/METHODOLOGY.md, section 5 "Scenarios"):
 
 * **Instantaneous.** Every scenario applies a move to today's holdings at
   once: no rebalancing, no time decay, no drift.
@@ -18,7 +18,7 @@ Method (research ``analytics-method.md`` sections 4, 7, 8 and the cross-check):
   :func:`analytics.factors.estimate_factor_model`.
 * **Rates.** A yield change ``dy`` becomes an ``IEF`` return
   ``-D dy (+ 1/2 C dy^2)``. ``curve_move="10y"`` uses the empirical 10-year
-  beta of IEF (``rates_proxy_duration_10y``, 6.79 in the research);
+  beta of IEF (``rates_proxy_duration_10y``, default 6.79);
   ``"parallel"`` uses IEF's effective duration (6.92), and for that case a bond
   fund with a known effective duration (``bond_durations``) is priced from its
   own duration instead of its beta to IEF. The convexity term is added when the
@@ -198,8 +198,7 @@ STANDARD_HYPOTHETICALS: tuple[HypotheticalScenario, ...] = (
     ),
 )
 
-# Peak / trough closes located on ^GSPC, VIX closes on the same dates
-# (research section 4.2, re-verified in the cross-check).
+# Peak / trough closes located on ^GSPC, VIX closes on the same dates.
 HISTORICAL_WINDOWS: tuple[HistoricalWindow, ...] = (
     HistoricalWindow(
         id="gfc_full",
@@ -429,7 +428,7 @@ class ScenarioParams(Model):
 
     market_proxy: str = MARKET
     rates_proxy: str = RATES
-    # IEF sensitivity to the 10-year yield (empirical, 2 years daily, research 3.3)
+    # IEF sensitivity to the 10-year yield (empirical, 2 years daily)
     # and its effective duration / convexity (iShares, as of 2026-12-10). Pass the
     # data layer's current values when available.
     rates_proxy_duration_10y: float = Field(default=6.79, gt=0)

@@ -407,7 +407,7 @@ def test_build_news_sources():
     assert [s.requires_consent for s in sources] == [False, True, True]
 
 
-# -- review fixes ------------------------------------------------------------------------------
+# -- link schemes and story grouping -----------------------------------------------------------
 
 
 def test_links_that_are_not_http_are_dropped():

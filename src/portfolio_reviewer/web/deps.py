@@ -25,6 +25,7 @@ from fastapi.responses import HTMLResponse
 from jinja2 import Environment
 from markupsafe import Markup
 
+from ..agents.validate import fetched_document_urls
 from ..config import Config, ConfigError
 from ..i18n import agent_label
 from ..jobs import JobKind, JobManager, JobState, JobStatus, Progress
@@ -304,7 +305,8 @@ def job_view(jobs: JobManager | None, t: Translator, lang: str) -> dict[str, Any
 
 def template_context(request: Request, lang: str | None = None) -> dict[str, Any]:
     """The variables every template gets: ``t``, ``lang``, ``csrf_token``, the
-    navigation, and formatting functions bound to the language."""
+    navigation, formatting functions bound to the language, and the agent
+    text and evidence link helpers (``agent_md``, ``evidence_url``)."""
     shell = get_shell(request)
     lang = lang or get_lang(request)
     t = shell.catalog.translator(lang)
@@ -326,6 +328,7 @@ def template_context(request: Request, lang: str | None = None) -> dict[str, Any
         key = "common.fact." + label
         return t(key) if t.has(key) else label.replace("_", " ")  # type: ignore[attr-defined]
 
+    documents = RunDocuments(request)
     return {
         "request": request,
         "t": t,
@@ -339,7 +342,8 @@ def template_context(request: Request, lang: str | None = None) -> dict[str, Any
         "jobs_view": jobs_view,
         "static_version": shell.static_version,
         "md": render.markdown,
-        "agent_md": _agent_markdown,
+        "agent_md": _agent_markdown(documents),
+        "evidence_url": lambda ev, finding: render.evidence_url(ev, documents(finding.run_id)),
         "num": lambda v, digits=2, signed=False: render.fmt_number(v, digits, lang, signed=signed),
         "pct": lambda v, digits=1, signed=False: render.fmt_percent(v, digits, lang, signed=signed),
         "money": lambda v, currency="USD", digits=0, signed=False: render.fmt_money(
@@ -348,16 +352,38 @@ def template_context(request: Request, lang: str | None = None) -> dict[str, Any
         "date": lambda v, short=False: render.fmt_date(v, lang, short=short),
         "datetime": lambda v: render.fmt_datetime(v, lang),
         "iso_date": render.iso_date,
-        "safe_url": render.safe_url,
         "MISSING": render.MISSING,
     }
 
 
-def _agent_markdown(text: str | None, source: Any) -> Markup:
-    """Markdown an agent wrote, about the alert ``source`` (or a list of alerts,
-    for the summary): only their document evidence URLs stay clickable."""
-    findings = [source] if hasattr(source, "evidence") else list(source or ())
-    return render.markdown(text, render.evidence_links(findings))
+class RunDocuments:
+    """Run id -> the URLs of the documents the app fetched for that run
+    (``agents.validate.fetched_document_urls``), read from the run's stored
+    facts at most once per page. A run without stored facts has none."""
+
+    def __init__(self, request: Request):
+        self._request = request
+        self._urls: dict[str, frozenset[str]] = {}
+
+    def __call__(self, run_id: str) -> frozenset[str]:
+        if run_id not in self._urls:
+            try:
+                facts = get_engine(self._request).store.facts(run_id)
+            except EngineUnavailable:
+                facts = None
+            self._urls[run_id] = fetched_document_urls(facts) if facts else frozenset()
+        return self._urls[run_id]
+
+
+def _agent_markdown(documents: RunDocuments) -> Callable[[str | None, Any], Markup]:
+    def agent_md(text: str | None, source: Any) -> Markup:
+        """Markdown an agent wrote, about the alert ``source`` (or a list of
+        alerts, for the summary): only their linked document evidence URLs
+        (``render.evidence_links``) stay clickable."""
+        findings = [source] if hasattr(source, "evidence") else list(source or ())
+        return render.markdown(text, render.evidence_links(findings, documents))
+
+    return agent_md
 
 
 # The neutral label the engine gives every account inside the facts.

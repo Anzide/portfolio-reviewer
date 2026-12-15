@@ -73,8 +73,8 @@ S = EventSeverity
 
 # -- 8-K items ----------------------------------------------------------------
 
-# Severity per 8-K item (research events-sources.md 2.8). ``None`` = hidden by
-# default: the item alone never makes an event.
+# Severity per 8-K item. ``None`` = hidden by default: the item alone never
+# makes an event.
 ITEM_SEVERITY: dict[str, EventSeverity | None] = {
     "1.01": S.MEDIUM,
     "1.02": S.MEDIUM,
@@ -202,7 +202,7 @@ FORM_RULES: dict[str, FormRule] = {
     "25": _rule("delisting", EventType.DELISTING, S.HIGH, "delist"),
     "25-NSE": _rule("delisting", EventType.DELISTING, S.HIGH, "delist"),
     # Periodic reports. Their amendments are low, not info: a 10-K/A or 10-Q/A
-    # is a weak restatement signal (research 2.9) even without the XBRL flag.
+    # is a weak restatement signal even without the XBRL flag.
     "10-K": _rule("periodic", EventType.SEC_FILING, S.INFO, "periodic"),
     "10-Q": _rule("periodic", EventType.SEC_FILING, S.INFO, "periodic"),
     "20-F": _rule("periodic", EventType.SEC_FILING, S.INFO, "periodic"),

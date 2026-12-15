@@ -537,8 +537,8 @@ def test_agent_overrides_chain_model_and_effort():
 
 
 def test_agent_model_goes_to_the_first_backend_only_and_fail_over_still_works():
-    # model = "opus" is a Claude alias: sending it to Codex made Codex raise
-    # BackendMisconfigured, which stopped the fail-over before agy.
+    # model = "opus" is a Claude alias: sent to Codex it would raise
+    # BackendMisconfigured and stop the fail-over before agy.
     cfg = config(["claude_code", "codex", "agy"])
     cfg.llm.agents["risk"] = AgentLLMConfig(model="opus", effort="high")
     claude = FakeBackend("claude_code", Vendor.ANTHROPIC, [BackendTimeout("slow")])

@@ -6,6 +6,14 @@ environment variable is never written into ``config.toml``. Secret fields are
 write-only: the page says "set" or "not set", an empty field keeps the stored
 value, and a separate checkbox clears it.
 
+What a request can write is an allow-list: ``POST /settings/<section>``
+writes only the paths of that section's writable fields (``writable_fields``),
+and each setup route writes its own fixed paths. Settings that name a program
+to run or a file to read (an LLM backend's ``command``, the broker file
+paths) are ``readonly`` fields: shown, and set in ``config.toml`` only. An
+upload on the Setup page stores the file under a fixed name in the settings
+folder and points the broker at it.
+
 The setup and settings pages never wait long for ``engine.status()``: the
 first check of the model backends after a start or a settings save can hang
 on a CLI, so the status runs on its own thread (``deps.StatusProbe``) and
@@ -40,7 +48,7 @@ from ...brokers import (
     parse_trades_csv,
 )
 from ...brokers.ibkr_flex import parse_flex_statement, settings_fingerprint
-from ...config import BACKEND_NAMES, Config, ConfigError
+from ...config import BACKEND_NAMES, EMAIL_RE, Config, ConfigError, is_placeholder_email
 from ...events import NEWS_FEEDS_CONSENT
 from ...jobs import JobKind
 from ...marketdata.classify import BASE_ASSET_CLASSES, normalize_asset_class
@@ -81,12 +89,24 @@ USER_JOB_KINDS: dict[str, JobKind] = {
 ACCOUNT_CAPABILITIES: tuple[str, ...] = ("unknown", "cash", "margin")
 ACCOUNT_IRA: tuple[str, ...] = ("unknown", "yes", "no")
 
-_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+def _email_error(address: str, t: Any) -> str | None:
+    """Why ``address`` cannot be the contact email, or None."""
+    if not EMAIL_RE.match(address):
+        return t("shell.settings.error.email")
+    if is_placeholder_email(address):
+        return t("shell.settings.error.email_placeholder")
+    return None
+
+
 _TIME_RE = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
 _SYMBOL_RE = re.compile(r"^[A-Z0-9][A-Z0-9.\-^=]{0,14}$")
 _CURRENCY_RE = re.compile(r"^[A-Z]{3}$")
 _QUERY_ID_RE = re.compile(r"^\d{1,12}$")
 _TOKEN_RE = re.compile(r"^[A-Za-z0-9]{8,128}$")
+# Printable ASCII without spaces, starting with a letter or digit: a model name
+# is passed to a CLI backend as an argument and must never read as an option.
+_MODEL_RE = re.compile(r"^[A-Za-z0-9][\x21-\x7e]{0,127}$")
 
 
 def needs_setup(status: EngineStatus) -> bool:
@@ -212,8 +232,9 @@ class FieldSpec:
 
     ``kind``: text, email, secret, bool, select, int, float, percent (stored as
     a fraction, edited as a percentage), time (HH:MM), currency, symbol, chain
-    (ordered backend list). ``judgment`` marks thresholds that are judgment
-    calls, not standards."""
+    (ordered backend list), model (an LLM model name, passed to a CLI as an
+    argument), readonly (shown, never written by a request).
+    ``judgment`` marks thresholds that are judgment calls, not standards."""
 
     path: str
     kind: str
@@ -270,7 +291,7 @@ def _backend_fields(name: str) -> list[FieldSpec]:
         FieldSpec(f"{base}.enabled", "bool", label + "enabled", group=name),
         FieldSpec(
             f"{base}.model",
-            "text",
+            "model",
             label + "model",
             group=name,
             help_key=label + "model_help_anthropic" if anthropic else "",
@@ -286,7 +307,7 @@ def _backend_fields(name: str) -> list[FieldSpec]:
         ),  # fmt: skip
     ]
     if name in CLI_BACKENDS:
-        fields.append(FieldSpec(f"{base}.command", "text", label + "command", group=name))
+        fields.append(FieldSpec(f"{base}.command", "readonly", label + "command", group=name))
     else:
         fields.append(FieldSpec(f"{base}.api_key", "secret", label + "api_key", group=name))
     return fields
@@ -312,9 +333,9 @@ SECTIONS: dict[str, list[FieldSpec]] = {
         # never rendered on a page.
         _f("broker.ibkr_flex.account_id", "secret"),
         _f("broker.ibkr_flex.lookback_days", "int", minimum=1, maximum=365, unit="days"),
-        _f("broker.ibkr_flex.file_path", "text"),
-        _f("broker.csv.positions_path", "text"),
-        _f("broker.csv.trades_path", "text"),
+        _f("broker.ibkr_flex.file_path", "readonly"),
+        _f("broker.csv.positions_path", "readonly"),
+        _f("broker.csv.trades_path", "readonly"),
         _f("broker.csv.account_id", "secret"),
     ],
     # Only fills in what the broker data leaves unknown (``config.AccountConfig``).
@@ -394,6 +415,12 @@ ORDERED_PAIRS: tuple[tuple[str, str], ...] = (
 )
 
 
+def writable_fields(section: str) -> list[FieldSpec]:
+    """The fields of ``section`` a request may write: every field but the
+    ``readonly`` ones."""
+    return [spec for spec in SECTIONS[section] if spec.kind != "readonly"]
+
+
 def _format_plain(value: float) -> str:
     text = f"{value:.4f}".rstrip("0").rstrip(".")
     return text if text not in ("", "-0") else "0"
@@ -469,8 +496,12 @@ def parse_field(spec: FieldSpec, form: FormData, t: Translator) -> tuple[Any, st
             return None, t("shell.settings.error.time"), False
         return text, None, False
     if kind == "email":
-        if text and not _EMAIL_RE.match(text):
-            return None, t("shell.settings.error.email"), False
+        if text and (error := _email_error(text, t)):
+            return None, error, False
+        return text, None, False
+    if kind == "model":
+        if text and not _MODEL_RE.match(text):
+            return None, t("shell.settings.error.model"), False
         return text, None, False
     if kind == "currency":
         if not _CURRENCY_RE.match(text.upper()):
@@ -526,11 +557,12 @@ def _parse_mapping(text: str, t: Translator) -> tuple[Any, str | None, bool]:
 def parse_section(
     section: str, form: FormData, t: Translator
 ) -> tuple[dict[str, Any], set[str], dict[str, str]]:
-    """``(values to set, paths to delete, errors)`` for one submitted section."""
+    """``(values to set, paths to delete, errors)`` for one submitted section.
+    Only its writable fields are read; any other form field is ignored."""
     values: dict[str, Any] = {}
     deletes: set[str] = set()
     errors: dict[str, str] = {}
-    for spec in SECTIONS[section]:
+    for spec in writable_fields(section):
         value, error, keep = parse_field(spec, form, t)
         if error:
             errors[spec.path] = error
@@ -941,11 +973,10 @@ async def setup_contact(request: Request) -> Response:
     t = get_t(request)
     form = await request.form()
     email = str(form.get("contact_email") or "").strip()
-    if not _EMAIL_RE.match(email):
+    if error := _email_error(email, t):
         return _setup_page(
-            request, 400, errors={"contact_email": t("shell.settings.error.email")},
-            values={"contact_email": email},
-        )  # fmt: skip
+            request, 400, errors={"contact_email": error}, values={"contact_email": email}
+        )
     save_disk_config(request, lambda d: set_dotted(d, "general.contact_email", email))
     return _back_to_setup("contact")
 
@@ -1023,7 +1054,7 @@ def _settings_context(
         for spec in specs:
             stored = get_dotted(disk, spec.path)
             value = display_value(spec, stored)
-            if submitted is not None and key == error_section and spec.kind != "secret":
+            if submitted is not None and key == error_section and spec.path in submitted:
                 value = submitted.get(spec.path, "")
             fields.append({
                 "spec": spec,
@@ -1061,14 +1092,13 @@ async def settings_save(section: str, request: Request) -> Response:
     t = get_t(request)
     form = await request.form()
     values, deletes, errors = parse_section(section, form, t)
+    fields = writable_fields(section)
     submitted = {
-        spec.path: str(form.get(spec.path) or "")
-        for spec in SECTIONS[section]
-        if spec.kind != "secret"
+        spec.path: str(form.get(spec.path) or "") for spec in fields if spec.kind != "secret"
     }
-    if spec_bools := [s.path for s in SECTIONS[section] if s.kind == "bool"]:
-        for path in spec_bools:
-            submitted[path] = "1" if values.get(path) else ""
+    for spec in fields:
+        if spec.kind == "bool":
+            submitted[spec.path] = "1" if values.get(spec.path) else ""
     if errors:
         context = _settings_context(
             request, errors=errors, submitted=submitted, error_section=section

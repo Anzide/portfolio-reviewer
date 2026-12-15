@@ -13,7 +13,7 @@ data. The options, dividends, margin, cash, concentration and corporate-action
 checks need a few more inputs that it does not have yet: the account type (from
 the broker data, or from the account settings where that leaves it unknown), the
 margin values IBKR only publishes through TWS / Client Portal (Flex has none of
-them, research 5.1), the risk report's clusters, the thesis records, the
+them), the risk report's clusters, the thesis records, the
 listing directory and so on. They travel in ``HousekeepingExtras`` on a
 ``ReviewContext``, a subclass of ``HousekeepingContext``::
 
@@ -140,7 +140,7 @@ class ListingData(Model):
     halts: list[TradingHalt] = Field(default_factory=list)
 
 
-# S&P 500 and US total-market trackers: exempt from single-name limits (research 7.1).
+# S&P 500 and US total-market trackers: exempt from single-name limits.
 DEFAULT_BROAD_INDEX_SYMBOLS: tuple[str, ...] = (
     "IVV",
     "ITOT",

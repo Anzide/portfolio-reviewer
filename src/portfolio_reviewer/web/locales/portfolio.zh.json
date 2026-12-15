@@ -285,6 +285,7 @@
         "anchor_unavailable": "替代序列的历史太短"
       },
       "notes": "数据与方法说明",
+      "fx_source": "汇率：ECB 参考汇率，经 Frankfurter 获取；缺失时用 Yahoo Finance",
       "worst": "最差情景"
     },
     "factors": {

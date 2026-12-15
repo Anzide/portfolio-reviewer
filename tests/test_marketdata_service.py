@@ -948,3 +948,109 @@ def test_provider_switch_on_tail_re_pulls_full_history_from_one_source():
     assert spy.provenance.source == "second" and spy.provenance.flags == []
     # Every stored bar now has the second source's basis: no jump at the seam.
     assert (spy.frame["adj_close"] / spy.frame["close"]).round(6).unique().tolist() == [0.98]
+
+
+# -- failures as the user reads them -------------------------------------------------
+
+
+def _default_service(lang: str = "en", **marketdata) -> MarketData:
+    config = Config()
+    config.general.language = lang
+    for name, value in marketdata.items():
+        setattr(config.marketdata, name, value)
+    return MarketData(Store(":memory:"), config, make_http(), clock=Clock(SAT))
+
+
+@pytest.mark.parametrize("lang", ["en", "zh"])
+def test_requests_waiting_for_yahoo_terms_are_only_counted(lang):
+    md = _default_service(lang)
+    symbols = ["SPY", "GLD", "QQQ", "IEF", "UUP", "USO", "TLT"]
+    md.prices(symbols, date(2026, 12, 1), date(2026, 12, 11))
+    md.security_info(symbols[:3])
+    failures = md.fetch_failures()
+    assert len(failures) == 10
+    assert md.waits_for_yahoo_terms("prices") and md.waits_for_yahoo_terms("classification")
+    assert not md.waits_for_yahoo_terms("fx")  # Frankfurter needs nothing
+    summary = md.summarize_failures(failures)
+    assert summary.count == 10 and summary.yahoo_terms == 10 and summary.lines == []
+    # A repeated request counts once.
+    assert md.summarize_failures([*failures, *failures]).count == 10
+
+
+def test_a_keyed_provider_means_prices_do_not_wait_for_yahoo_terms():
+    md = _default_service(api_keys={"tiingo": "SYNTHETIC"})
+    assert not md.waits_for_yahoo_terms("prices")
+    assert md.waits_for_yahoo_terms("options")
+
+
+def test_unconfigured_providers_without_yahoo_are_listed_not_counted_as_terms():
+    class Locked(FakePrices):
+        requires = "api_key"
+
+        def is_configured(self):
+            return False
+
+    md = service([Locked("tiingo", {})])
+    md.prices(["SPY", "GLD"], date(2026, 12, 1), date(2026, 12, 11))
+    summary = md.summarize_failures(md.fetch_failures())
+    assert summary.yahoo_terms == 0
+    assert summary.lines == ["No working provider for daily prices (2: SPY, GLD)"]
+
+
+@pytest.mark.parametrize(
+    ("lang", "line"),
+    [
+        (
+            "en",
+            "broken could not fetch daily prices (7: A1, A2, A3, A4, A5 and 2 more): "
+            "network is unreachable",
+        ),
+        (
+            "zh",
+            "broken 获取日线价格失败（共 7 项：A1、A2、A3、A4、A5 及另外 2 项）："
+            "network is unreachable",
+        ),
+    ],
+)
+def test_the_same_failure_of_many_keys_is_one_line(lang, line):
+    broken = FakePrices("broken", {})
+    broken.error = ProviderError("network is unreachable")
+    config = Config()
+    config.general.language = lang
+    md = MarketData(Store(":memory:"), config, make_http(), [broken], clock=Clock(SAT))
+    for sym in ["A1", "A2", "A3", "A4", "A5", "A6", "A7"]:
+        md.prices([sym], date(2026, 12, 1), date(2026, 12, 11))
+    failures = md.fetch_failures()
+    summary = md.summarize_failures(failures)
+    assert summary.count == 7 and summary.yahoo_terms == 0
+    assert summary.lines == [line]
+    # One key keeps its own message.
+    assert md.summarize_failures(failures[:1]).lines == [failures[0].message]
+
+
+def test_failures_differing_in_error_or_cached_data_stay_apart():
+    store = Store(":memory:")
+    stored = {s: bars("2026-11-02", "2026-12-11") for s in ("SPY", "GLD")}
+    broken = FakePrices("broken", stored)
+    service([broken], store=store).prices(["SPY", "GLD"], date(2026, 11, 2), date(2026, 12, 11))
+    # Tuesday evening: new bars are due, but the provider is down.
+    md = service([broken], clock=Clock(datetime(2026, 12, 15, 23, 30, tzinfo=UTC)), store=store)
+    broken.error = ProviderError("timed out")
+    md.prices(["SPY", "GLD", "QQQ", "IEF"], date(2026, 11, 2), date(2026, 12, 15))
+    broken.error = ProviderError("HTTP 503")
+    md.prices(["UUP"], date(2026, 11, 2), date(2026, 12, 15))
+    summary = md.summarize_failures(md.fetch_failures())
+    assert summary.count == 5
+    assert summary.lines == [
+        "broken could not fetch daily prices (2: SPY, GLD): timed out; showing cached data",
+        "broken could not fetch daily prices (2: QQQ, IEF): timed out",
+        "broken could not fetch daily prices for UUP: HTTP 503",
+    ]
+
+
+def test_failures_are_logged_below_warning(caplog):
+    md = service([])
+    with caplog.at_level("INFO", logger="portfolio_reviewer.marketdata.service"):
+        md.prices(["SPY"], date(2026, 12, 1), date(2026, 12, 11))
+    records = [r for r in caplog.records if "No working provider" in r.getMessage()]
+    assert records and all(r.levelname == "INFO" for r in records)

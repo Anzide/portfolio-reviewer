@@ -580,7 +580,7 @@ def test_input_validation():
 
 
 # ---------------------------------------------------------------------------
-# Review fixes
+# Edge cases: calendars, time zones, duplicates, stopped prices, FX
 
 
 def test_benchmark_calendar_running_past_the_data_is_stale_not_a_gap():

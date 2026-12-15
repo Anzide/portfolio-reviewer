@@ -502,7 +502,7 @@ def test_number_set_matches_within_written_rounding():
     }
 
 
-# -- review fixes ----------------------------------------------------------------------
+# -- redaction of money and quantities, document wrappers ------------------------------
 
 # Distinctive money amounts and counts, shaped like analytics.hedging.HedgeReport.
 HEDGE_MONEY = [
@@ -672,7 +672,7 @@ def test_document_text_cannot_close_its_wrapper():
     assert 'url="https://example.com/a%22b"' in text
 
 
-# -- real-run fixes: redaction by field, prioritized role sheets ------------------------
+# -- redaction by field, prioritized role sheets ----------------------------------------
 
 # Small account figures chosen to collide with parts of dates, terms and durations
 # ("12" and "15" in 2026-12-15, "13" in 13-week, "30" in 30 days, "22.3" in 22.3%).

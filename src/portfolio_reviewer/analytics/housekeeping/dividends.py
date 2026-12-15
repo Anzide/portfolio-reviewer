@@ -1,25 +1,25 @@
 """Dividend housekeeping checks: upcoming ex-dates and pay dates, accruals that
 were not paid, and payments in lieu of dividends.
 
-Rules and test cases: ``data/research/housekeeping-rules.md`` sections 4 and 9.
+Summary for users: docs/METHODOLOGY.md, section 8 "Account housekeeping and rule checks".
 Ex-dates are always the published ones (``HousekeepingContext.dividend_events``
 merges broker accruals, provider corporate actions and distribution events);
 they are never derived from a record date, because large distributions follow a
 different rule (FINRA Rule 11140, RN 24-04).
 
-Checks (research ids in brackets):
+Checks:
 
-* ``dividends.upcoming`` [DV-1]: holdings going ex within 7 days (``info``),
+* ``dividends.upcoming``: holdings going ex within 7 days (``info``),
   short stock positions that will owe the dividend (``warning``), and accrued
   dividends paying within 7 days (``info``).
-* ``dividends.accrual_unpaid`` [DV-2]: an open accrual more than 3 trading days
+* ``dividends.accrual_unpaid``: an open accrual more than 3 trading days
   past its pay date. ``warning``.
-* ``dividends.payment_in_lieu`` [DV-3]: payments in lieu received, shares that
+* ``dividends.payment_in_lieu``: payments in lieu received, shares that
   may receive one because the account borrows (IBKR re-hypothecates up to 140%
   of the debit balance), or SYEP enrolment before ex-dates. ``info``, TAX-PRO.
   Runs for US taxable and non-US profiles; an IRA cannot borrow.
 
-* ``dividends.withholding_rate`` [DV-4]: for non-US accounts, US dividends
+* ``dividends.withholding_rate``: for non-US accounts, US dividends
   whose withheld share differs from the user's treaty rate
   (``HousekeepingExtras.treaty_withholding_rate``) by more than 1 percentage
   point. ``warning``, TAX-PRO. Dividends and withholding are matched by
@@ -78,13 +78,12 @@ def _short_hash(parts: list[str]) -> str:
     return hashlib.sha1("|".join(sorted(parts)).encode()).hexdigest()[:12]
 
 
-# -- DV-1 ---------------------------------------------------------------------
+# -- dividends.upcoming -------------------------------------------------------
 
 
 @register_check(
     CHECK_UPCOMING,
     family=CheckFamily.DIVIDENDS,
-    research_ids=("DV-1",),
     params={"days_ahead": 7},
     description={"en": "Upcoming ex-dates and pay dates", "zh": "即将到来的除息日和派息日"},
 )
@@ -273,13 +272,12 @@ def _pay_dates(ctx: HousekeepingContext, days: int) -> Iterator[CheckOutput]:
     )
 
 
-# -- DV-2 ---------------------------------------------------------------------
+# -- dividends.accrual_unpaid -------------------------------------------------
 
 
 @register_check(
     CHECK_UNPAID,
     family=CheckFamily.DIVIDENDS,
-    research_ids=("DV-2",),
     params={"grace_trading_days": 3},
     description={"en": "Dividend accrual not paid", "zh": "应计股息未到账"},
 )
@@ -338,13 +336,12 @@ def check_accrual_unpaid(ctx: HousekeepingContext) -> Iterator[CheckOutput]:
         )
 
 
-# -- DV-3 ---------------------------------------------------------------------
+# -- dividends.payment_in_lieu ------------------------------------------------
 
 
 @register_check(
     CHECK_PIL,
     family=CheckFamily.DIVIDENDS,
-    research_ids=("DV-3",),
     tax_profiles=("us_taxable", "non_us"),
     params={"lookback_days": 90, "days_ahead": 7},
     description={"en": "Payment in lieu of dividends", "zh": "替代股息（Payment in Lieu）"},
@@ -454,13 +451,12 @@ def check_payment_in_lieu(ctx: HousekeepingContext) -> Iterator[CheckOutput]:
         )
 
 
-# -- DV-4 ---------------------------------------------------------------------
+# -- dividends.withholding_rate -----------------------------------------------
 
 
 @register_check(
     CHECK_WITHHOLDING,
     family=CheckFamily.DIVIDENDS,
-    research_ids=("DV-4",),
     tax_profiles=("non_us",),
     params={"lookback_days": 365, "tolerance": 0.01},
     description={"en": "Dividend withholding rate", "zh": "股息预扣税率"},

@@ -1,9 +1,8 @@
 """Tax housekeeping checks: wash sales, holding periods, qualified dividends.
 
-Expected values come from IRS Publication 550 worked examples and the check
-table in data/research/housekeeping-rules.md (section 9). All symbols except
-public tickers used in the research examples are synthetic, and every price
-and amount is made up.
+Expected values come from IRS Publication 550 worked examples and
+hand-checkable examples. All symbols except public tickers are synthetic, and
+every price and amount is made up.
 """
 
 import json
@@ -156,7 +155,7 @@ def results(ctx: HousekeepingContext, check_id: str) -> list[CheckResult]:
 @pytest.mark.parametrize(
     ("acquired", "expected"),
     [
-        (D(2025, 12, 15), D(2026, 12, 16)),  # research HP-1 example
+        (D(2025, 12, 15), D(2026, 12, 16)),  # long-term-soon example
         (D(2024, 1, 31), D(2025, 2, 1)),  # Pub 550 example (month end, both rules agree)
         (D(2024, 2, 29), D(2025, 3, 1)),  # leap day
         (D(2023, 2, 28), D(2024, 3, 1)),  # Rev. Rul. 66-7; the +1-day formula gives 02-29
@@ -198,7 +197,7 @@ def test_qualified_dividend_counting_pub550():
 
 
 def test_qualified_dividend_hold_until():
-    # Research HP-2 prospective example.
+    # Qualified-dividend prospective example.
     assert qualified_dividend_hold_until(D(2026, 12, 1), D(2026, 12, 5)) == D(2027, 1, 31)
     # A closed 10-day hedge pushes it out by 10 days (bought 2026-11-01: 2027-01-01 -> 01-11).
     hedge = [(D(2026, 12, 10), D(2026, 12, 19))]
@@ -239,13 +238,13 @@ def test_exchange_date_uses_new_york_time():
     assert exchange_date(datetime(2026, 12, 12)) == D(2026, 12, 12)
 
 
-# -- WS-1: triggered wash sales ------------------------------------------------------
+# -- tax.wash_sale.triggered: triggered wash sales -----------------------------------
 
 NVDA = stock("NVDA")
 
 
 def _nvda_case(replacement_account: str, profile: str) -> HousekeepingContext:
-    # Research WS-1 row: buy 100 NVDA for $15,000, sell for $13,000 (loss $2,000),
+    # Example: buy 100 NVDA for $15,000, sell for $13,000 (loss $2,000),
     # buy 100 for $12,800 in another account within 30 days.
     trades = [
         buy(NVDA, D(2026, 3, 2), 100, 15_000),
@@ -259,7 +258,7 @@ def _nvda_case(replacement_account: str, profile: str) -> HousekeepingContext:
     )
 
 
-def test_ws1_other_taxable_account():
+def test_wash_sale_other_taxable_account():
     ctx = _nvda_case("B2", "us_taxable")
     [r] = results(ctx, "tax.wash_sale.triggered")
     assert r.severity is Severity.WARNING
@@ -277,7 +276,7 @@ def test_ws1_other_taxable_account():
     assert r.dedupe_key == "tax.wash_sale.triggered:U1:sale1"
 
 
-def test_ws1_ira_replacement_is_critical_and_permanent():
+def test_wash_sale_ira_replacement_is_critical_and_permanent():
     ctx = _nvda_case("IRA9", "us_ira")
     [r] = results(ctx, "tax.wash_sale.triggered")
     assert r.severity is Severity.CRITICAL
@@ -492,7 +491,7 @@ def test_index_options_are_excluded():
     assert analyze_wash_sales(ctx_for(D(2026, 12, 12), trades=trades)).loss_sales == []
 
 
-# -- WS-4: user-linked ETF pairs ------------------------------------------------------
+# -- tax.wash_sale.possible: user-linked ETF pairs ------------------------------------
 
 ETF_A = stock("AAAX", AssetClass.ETF)
 ETF_B = stock("BBBX", AssetClass.ETF)
@@ -528,7 +527,7 @@ def test_etf_pair_default_is_different_and_user_can_mark_same():
     assert r.facts["disallowed_loss"] == 500.0
 
 
-# -- WS-2: window open ------------------------------------------------------------
+# -- tax.wash_sale.window_open: window open ---------------------------------------
 
 
 def _goog_window(as_of: date, **kw) -> HousekeepingContext:
@@ -539,7 +538,7 @@ def _goog_window(as_of: date, **kw) -> HousekeepingContext:
     return ctx_for(as_of, trades=trades, **kw)
 
 
-def test_ws2_window_open_research_example():
+def test_wash_window_open_example():
     [r] = results(_goog_window(D(2026, 12, 12)), "tax.wash_sale.window_open")
     assert r.severity is Severity.INFO
     assert r.deadline == D(2027, 1, 1)
@@ -549,7 +548,7 @@ def test_ws2_window_open_research_example():
     assert any("dividend reinvestment" in a for a in r.assumptions)
 
 
-def test_ws2_drip_or_open_order_raises_to_warning():
+def test_wash_window_drip_or_open_order_raises_to_warning():
     [r] = results(
         _goog_window(D(2026, 12, 12), drip_symbols=frozenset({"GOOG"})),
         "tax.wash_sale.window_open",
@@ -562,17 +561,17 @@ def test_ws2_drip_or_open_order_raises_to_warning():
     assert r.severity is Severity.WARNING
 
 
-def test_ws2_window_closed():
+def test_wash_window_closed():
     assert results(_goog_window(D(2027, 1, 1)), "tax.wash_sale.window_open") == []
     assert len(results(_goog_window(D(2026, 12, 31)), "tax.wash_sale.window_open")) == 1
 
 
-# -- WS-3: recent purchases -----------------------------------------------------------
+# -- tax.wash_sale.recent_purchase: recent purchases ----------------------------------
 
 SOXX = stock("SOXX", AssetClass.ETF)
 
 
-def test_ws3_research_example():
+def test_recent_purchase_example():
     # Lot of 100 SOXX bought 2025-06-02 at $300, mark $250; 10 SOXX bought 2026-11-20.
     trades = [buy(SOXX, D(2026, 11, 20), 10, 2_550, trade_id="r10")]
     ctx = ctx_for(
@@ -592,7 +591,7 @@ def test_ws3_research_example():
     assert "$500.00" in r.body and "2026-12-21" in r.body
 
 
-def test_ws3_no_result_without_recent_purchase_or_without_loss():
+def test_recent_purchase_no_result_without_recent_purchase_or_without_loss():
     lots = [lot(SOXX, D(2025, 6, 2), 100, 30_000)]
     old_buy = [buy(SOXX, D(2026, 10, 1), 10, 2_550)]
     ctx = ctx_for(
@@ -619,10 +618,10 @@ def test_short_cover_loss_with_reshort():
     assert r.facts["reshort_trade_ids"] == ["reshort"]
 
 
-# -- HP-1 ------------------------------------------------------------------------------
+# -- tax.holding.long_term_soon --------------------------------------------------------
 
 
-def test_hp1_gain_within_a_week_is_warning():
+def test_long_term_soon_gain_within_a_week_is_warning():
     ctx = ctx_for(
         D(2026, 12, 12),
         positions=[position(NVDA, 40, 140.0)],
@@ -636,7 +635,7 @@ def test_hp1_gain_within_a_week_is_warning():
     assert "becomes long-term on 2026-12-16" in r.body and "$1,600.00" in r.body
 
 
-def test_hp1_loss_is_info_and_far_lots_are_silent():
+def test_long_term_soon_loss_is_info_and_far_lots_are_silent():
     ctx = ctx_for(
         D(2026, 12, 12),
         positions=[position(NVDA, 60, 90.0)],
@@ -651,7 +650,7 @@ def test_hp1_loss_is_info_and_far_lots_are_silent():
     assert "short-term character" in r.body
 
 
-def test_hp1_month_end_lot_uses_rev_rul_66_7():
+def test_long_term_soon_month_end_lot_uses_rev_rul_66_7():
     ctx = ctx_for(
         D(2026, 12, 12),
         positions=[position(NVDA, 10, 100.0)],
@@ -663,7 +662,7 @@ def test_hp1_month_end_lot_uses_rev_rul_66_7():
     assert any("Rev. Rul. 66-7" in a for a in r.assumptions)
 
 
-def test_hp1_wash_sale_replacement_tacks_holding_period():
+def test_long_term_soon_wash_sale_replacement_tacks_holding_period():
     # Sold a lot held 300 days at a loss, rebought the next day: the new shares
     # carry the 300 days, so they turn long-term 300 days early.
     trades = [
@@ -684,20 +683,20 @@ def test_hp1_wash_sale_replacement_tacks_holding_period():
     assert any("300 days" in a for a in r.assumptions)
 
 
-def test_hp1_not_evaluated_without_lots():
+def test_long_term_soon_not_evaluated_without_lots():
     ctx = ctx_for(D(2026, 12, 12), positions=[position(NVDA, 10, 100.0)])
     report = run_checks(ctx, only=["tax.holding.long_term_soon"], raise_errors=True)
     [ne] = report.not_evaluated
     assert ne.reason_code is NotEvaluatedReason.MISSING_DATA and ne.instrument_keys == ["NVDA"]
 
 
-# -- HP-3 ------------------------------------------------------------------------------
+# -- tax.holding.hedge_clock -----------------------------------------------------------
 
 SOXX_PUT = option("SOXX", D(2027, 1, 15), OptionRight.PUT, 250)
 
 
-def test_hp3_protective_put_on_short_term_lot():
-    # Research HP-3 row: SOXX lot bought 2026-03-02, put bought 2026-12-10.
+def test_hedge_clock_protective_put_on_short_term_lot():
+    # Example: SOXX lot bought 2026-03-02, put bought 2026-12-10.
     trades = [
         buy(SOXX, D(2026, 3, 2), 100, 25_000),
         buy(SOXX_PUT, D(2026, 12, 10), 1, 700, trade_id="put"),
@@ -714,7 +713,7 @@ def test_hp3_protective_put_on_short_term_lot():
     assert "Put option as short sale" in r.body
 
 
-def test_hp3_put_hides_the_plain_long_term_date():
+def test_hedge_clock_put_hides_the_plain_long_term_date():
     trades = [
         buy(SOXX, D(2025, 12, 20), 100, 25_000),
         buy(SOXX_PUT, D(2026, 12, 10), 1, 700),
@@ -729,7 +728,7 @@ def test_hp3_put_hides_the_plain_long_term_date():
     assert len(results(ctx, "tax.holding.hedge_clock")) == 1
 
 
-def test_hp3_out_of_the_money_covered_call_has_no_effect():
+def test_hedge_clock_out_of_the_money_covered_call_has_no_effect():
     call = option("SOXX", D(2027, 3, 19), OptionRight.CALL, 300)
     trades = [
         buy(SOXX, D(2026, 3, 2), 100, 25_000),
@@ -745,7 +744,7 @@ def test_hp3_out_of_the_money_covered_call_has_no_effect():
     assert results(ctx, "tax.holding.hedge_clock") == []
 
 
-# -- HP-2 ------------------------------------------------------------------------------
+# -- tax.dividend.qualified_holding ----------------------------------------------------
 
 XYZ = stock("XYZQ")
 
@@ -756,7 +755,7 @@ def _div(ex: date, amount: float = 0.5) -> CorporateAction:
     )
 
 
-def test_hp2_pub550_example1_sold_too_early():
+def test_qualified_dividend_pub550_example1_sold_too_early():
     trades = [
         buy(XYZ, D(2025, 7, 7), 10_000, 100_000),
         sell(XYZ, D(2025, 8, 8), 10_000, 101_000),
@@ -769,7 +768,7 @@ def test_hp2_pub550_example1_sold_too_early():
     assert "ordinary income" in r.body
 
 
-def test_hp2_pub550_example2_held_long_enough():
+def test_qualified_dividend_pub550_example2_held_long_enough():
     trades = [
         buy(XYZ, D(2025, 7, 11), 10_000, 100_000),
         sell(XYZ, D(2025, 9, 12), 10_000, 101_000),
@@ -778,8 +777,8 @@ def test_hp2_pub550_example2_held_long_enough():
     assert results(ctx, "tax.dividend.qualified_holding") == []
 
 
-def test_hp2_prospective_hold_until():
-    # Research HP-2 row: bought 2026-12-01, ex 2026-12-05, today 2026-12-12.
+def test_qualified_dividend_prospective_hold_until():
+    # Example: bought 2026-12-01, ex 2026-12-05, today 2026-12-12.
     ctx = ctx_for(
         D(2026, 12, 12),
         positions=[position(XYZ, 100, 50.0)],
@@ -793,7 +792,7 @@ def test_hp2_prospective_hold_until():
     assert "through 2027-01-31" in r.body and "$50.00" in r.body
 
 
-def test_hp2_in_the_money_covered_call_pauses_the_count():
+def test_qualified_dividend_in_the_money_covered_call_pauses_the_count():
     call = option("XYZQ", D(2027, 3, 19), OptionRight.CALL, 45)
     trades = [
         buy(XYZ, D(2026, 11, 20), 100, 5_000),
@@ -813,7 +812,7 @@ def test_hp2_in_the_money_covered_call_pauses_the_count():
     assert "paused" in r.title
 
 
-def test_hp2_call_without_prices_is_a_possibility():
+def test_qualified_dividend_call_without_prices_is_a_possibility():
     call = option("XYZQ", D(2027, 3, 19), OptionRight.CALL, 60)
     trades = [
         buy(XYZ, D(2026, 11, 20), 100, 5_000),
@@ -832,7 +831,7 @@ def test_hp2_call_without_prices_is_a_possibility():
     assert "may not qualify" in r.body
 
 
-def test_hp2_not_evaluated_without_dividend_data():
+def test_qualified_dividend_not_evaluated_without_dividend_data():
     ctx = ctx_for(
         D(2026, 12, 12),
         positions=[position(XYZ, 100, 50.0)],
@@ -982,7 +981,7 @@ def test_fmt_qty():
     assert fmt_qty(12.0) == "12" and fmt_qty(1500) == "1,500" and fmt_qty(12.3456) == "12.3456"
 
 
-# -- review fixes ----------------------------------------------------------------------
+# -- lots, splits, distributions, bad inputs, executions -------------------------------
 
 
 def test_same_day_lots_have_distinct_keys_and_replacement_shares_tack_once():
@@ -1138,7 +1137,7 @@ def test_a_check_with_a_bad_output_does_not_break_the_run():
         REGISTRY.pop("test.bad_output", None)
 
 
-def test_hp2_without_trades_says_sold_lots_were_not_checked():
+def test_qualified_dividend_without_trades_says_sold_lots_were_not_checked():
     ctx = ctx_for(
         D(2026, 12, 12),
         positions=[position(XYZ, 100, 50.0)],
@@ -1206,7 +1205,7 @@ def test_covered_call_with_an_unusable_price_is_a_possibility(bad):
     assert classify_covered_call(95, expiry, written, 100.0, bad)[0] == "suspends"
 
 
-# -- end-to-end run fixes (2026-12) ---------------------------------------------------------
+# -- deadlines, inferred lots and how they are stated ---------------------------------------
 
 
 def test_to_finding_carries_deadline_and_tax_pro():

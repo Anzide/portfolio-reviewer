@@ -185,6 +185,9 @@ def test_refresh_gates_sources_and_isolates_failures():
     assert states["src_ok"].ok and states["src_ok"].detail == "one series missing"
     assert not states["news_finnhub"].ok
     assert states["news_finnhub"].detail == "Not run: needs your own API key (finnhub) in Settings"
+    consent_detail = states["news_google_rss"].detail
+    assert "terms do not permit automated collection" in consent_detail
+    assert "restrict" not in consent_detail
     # The query covers the configured window around today.
     q = ok.calls[0]
     assert (q.start, q.end, q.today) == (date(2031, 3, 7), date(2031, 3, 28), TODAY)
@@ -615,7 +618,20 @@ def test_default_sources_order_and_status():
         row.model_dump(mode="json")
 
 
-# -- review fixes ------------------------------------------------------------------------------
+def test_consent_gated_sources_state_their_terms():
+    terms = {i.name: i.terms for i in SOURCE_CATALOGUE if i.requires_consent}
+    assert {"earnings_yahoo", "distributions_yahoo", "news_yahoo_rss"} <= set(terms)
+    for name, text in terms.items():
+        assert "restrict" not in text["en"] and "限制" not in text["zh"], name
+    yahoo = terms["earnings_yahoo"]
+    assert "forbid automated collection without permission" in yahoo["en"]
+    assert "禁止未经许可的自动采集" in yahoo["zh"]
+    for name in ("news_google_rss", "news_yahoo_rss"):
+        assert "robots.txt do not permit automated reading" in terms[name]["en"], name
+        assert "robots.txt 不允许自动读取" in terms[name]["zh"], name
+
+
+# -- revisions when sources disagree -----------------------------------------------------------
 
 
 def test_conflicting_sources_do_not_bump_the_revision_on_every_refresh():

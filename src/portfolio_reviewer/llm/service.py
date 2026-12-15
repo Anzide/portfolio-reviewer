@@ -1,7 +1,7 @@
 """``LLMService``: one structured answer per agent call, validated, with retry
 and fail-over along the agent's backend chain.
 
-Policy (research ``llm-backends.md`` section 8, binding):
+Policy:
 
 1. The chain is ``config.llm.chain_for(agent)`` (disabled backends already
    removed). Backends that are not installed or not signed in are skipped.

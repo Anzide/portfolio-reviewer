@@ -97,8 +97,7 @@ def ndjson(*events: dict[str, Any]) -> str:
     return "".join(json.dumps(e) + "\n" for e in events)
 
 
-# Shapes of live stream-json runs (research 4.1 cross-check and a run on
-# 2026-12-12); ids and numbers made up.
+# Shapes of live stream-json runs (checked 2026-12-12); ids and numbers made up.
 def init(model: str | None = None, cid: str = CID) -> dict[str, Any]:
     body: dict[str, Any] = {
         "cwd": "/x/agy-workspace",

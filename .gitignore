@@ -21,12 +21,19 @@ htmlcov/
 .env.*
 !.env.example
 config.local.toml
-# App state when PFR_HOME points inside the checkout.
-/config.toml
-/ibkr_flex_guard.json
-/imports/
+# App state when PFR_HOME points at the checkout or at a folder inside it.
+**/config.toml
+**/ibkr_flex_guard.json
+**/imports/
+**/raw/ibkr_flex/
+**/agy-workspace/
+**/cache/yfinance/
 /raw/
+/cache/
 /.portfolio-reviewer/
+# CSV exports kept next to the checkout (the synthetic fixtures are tracked).
+/positions.csv
+/trades.csv
 .claude/settings.local.json
 *.swp
 *~

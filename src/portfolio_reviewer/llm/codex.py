@@ -1,8 +1,7 @@
 """OpenAI Codex CLI backend (``codex exec``) on the user's own Codex login.
 
-Command line, output shape and error shapes are the ones verified live in
-research ``llm-backends.md`` section 3 (codex-cli 0.172.0) and re-checked on
-2026-12-12 while this module was written:
+Command line, output shape and error shapes are the ones verified live with
+codex-cli 0.172.0 (last checked 2026-12-12):
 
 * ``--ignore-user-config`` (no ``config.toml``: no notify hook, default model,
   sandbox mode or plugins from the user's file), ``--ignore-rules``,
@@ -38,7 +37,7 @@ research ``llm-backends.md`` section 3 (codex-cli 0.172.0) and re-checked on
   item; usage is ``turn.completed.usage`` (tokens only, no cost); web searches
   are ``web_search`` items with ``results[].url``.
 
-Not removable by any flag (research 3.5, read from the 0.172.0 source): the
+Not removable by any flag (read from the 0.172.0 source): the
 global ``$CODEX_HOME/AGENTS.override.md`` / ``AGENTS.md`` is always sent with
 the request. ``status()`` and every result say so when such a file is not
 empty.
@@ -145,7 +144,7 @@ CONFIG_OVERRIDES = (
     "include_environment_context=false",
 )
 # A positive sign-in check is trusted this long before ``run()`` checks again.
-# An unauthenticated run costs about 20 s of 401 retries (research 3.4).
+# An unauthenticated run costs about 20 s of 401 retries.
 AUTH_CACHE_S = 600.0
 
 MESSAGES: dict[str, Text] = {
@@ -274,8 +273,7 @@ class CodexBackend:
     def global_instructions_file(self) -> Path | None:
         """The global instructions file Codex adds to every request, if it has content.
 
-        Codex reads ``AGENTS.override.md`` first and falls back to ``AGENTS.md``
-        (research 3.5)."""
+        Codex reads ``AGENTS.override.md`` first and falls back to ``AGENTS.md``."""
         home = self.codex_home()
         for name in ("AGENTS.override.md", "AGENTS.md"):
             path = home / name

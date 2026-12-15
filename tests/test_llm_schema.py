@@ -78,7 +78,7 @@ def _too_many_unions() -> type[Model]:
     return create_model("TooMany", __base__=Model, **fields)  # type: ignore[call-overload]
 
 
-# -- an independent checker for OpenAI strict-mode rules (research 3.3) ----------
+# -- an independent checker for OpenAI strict-mode rules -----------------------
 
 
 def strict_violations(schema: dict[str, Any]) -> list[str]:
@@ -143,7 +143,7 @@ def test_root_is_object_and_every_object_is_strict():
 
 
 def test_checker_catches_what_openai_rejects():
-    # The oracle itself: the two schemas Codex rejected live (research 3.3).
+    # The oracle itself: the two schemas Codex rejected live.
     loose = {"type": "object", "properties": {"ticker": {"type": "string"}}}
     partial = {
         "type": "object",

@@ -6,8 +6,8 @@ The option quotes were generated from a Black-Scholes-Merton price at chosen
 volatilities and rounded to cents. Expected values were worked out by hand in
 a separate script (own Black-Scholes-Merton and implied-volatility solver,
 plain arithmetic), not with the code under test. The unit vectors follow the
-method of the research file ``hedging-method.md`` (with its cross-check
-corrections) on these synthetic inputs; the pipeline tests use a synthetic
+method in docs/METHODOLOGY.md (section 7, "Hedge selection") on these
+synthetic inputs; the pipeline tests use a synthetic
 book of 75,000 USD (NVDA 30,000, GOOG 15,000, IBKR, GLD, SGOV 10,000 each)
 with made-up returns.
 """
@@ -118,12 +118,12 @@ H1_SLEEVE = 30_000 * -0.41 + 15_000 * -0.205  # -15,375
 
 
 # ---------------------------------------------------------------------------
-# Unit vectors (research method, synthetic inputs)
+# Unit vectors (synthetic inputs)
 
 
 def test_tbill_discount_to_continuous():
     # 3.90% discount yield, 91 days: price 1 - 0.039 x 91/360 = 0.990142,
-    # continuous rate -ln(0.990142) / (91/365) = 3.9738% (research 5.3 correction).
+    # continuous rate -ln(0.990142) / (91/365) = 3.9738% (365-day year, not 360).
     assert continuous_rate(RATE) == pytest.approx(0.039738, abs=5e-6)
     assert continuous_rate(RateInput(value=0.05, convention="annual")) == pytest.approx(
         math.log(1.05)
@@ -186,9 +186,9 @@ def test_contract_rounding_vectors():
 
 
 def test_inverse_fund_formulas():
-    # Research vector 5: L -3, sigma 0.30, T 0.25 -> drag factor 0.8737.
+    # L -3, sigma 0.30, T 0.25 -> drag factor 0.8737.
     assert inverse_fund_ratio(0.0, -3.0, 0.30, 0.25) == pytest.approx(0.8737, abs=1e-4)
-    # Research vector 7 (FINRA RN 09-31): -1x on 100 -> 101 -> 100 loses 0.02%,
+    # FINRA RN 09-31 example: -1x on 100 -> 101 -> 100 loses 0.02%,
     # on 100 -> 110 -> 100 loses 1.82%.
     assert daily_reset_return(-1.0, [100, 101, 100]) == pytest.approx(-0.0002, abs=1e-5)
     assert daily_reset_return(-1.0, [100, 110, 100]) == pytest.approx(-0.0182, abs=1e-4)
@@ -235,7 +235,7 @@ def _div(sym, d, amount, estimated=False):
 
 
 def test_dividend_window_counts_four_payments_not_five():
-    # Gap 1: anchoring at the last ex-date with ">=" caught a fifth payment.
+    # A window anchored at the last ex-date with ">=" would catch a fifth payment.
     # Synthetic QQQ dividends: the 2025-09-22 payment is outside the window.
     acts = [
         _div("QQQ", date(2025, 9, 22), 0.612),
@@ -297,7 +297,7 @@ def test_liquidity_filter():
     # XLK 135P 1.80/2.12: 16.3% spread fails.
     xlk = _quote(P, 135, 1.80, 2.12, oi=3100, und="XLK")
     assert check_quote(xlk, 1, AS_OF).reasons == ["wide_spread"]
-    # XLF 48P 0.70/0.85: mid below 1.00 and spread 0.15 > 0.10 (gap 3).
+    # XLF 48P 0.70/0.85: mid below 1.00, so the 0.10 cap applies; spread 0.15 > 0.10.
     assert "wide_spread" in check_quote(_quote(P, 48, 0.70, 0.85, oi=98_000), 1, AS_OF).reasons
     # Open interest must be at least max(500, 10 x contracts).
     assert "low_open_interest" in check_quote(_quote(P, 540, 9.74, 9.88, oi=600), 70, AS_OF).reasons
@@ -706,7 +706,7 @@ def test_sizing(report):
 
 
 # ---------------------------------------------------------------------------
-# Pipeline: the alternatives table (research Table A layout, synthetic quotes)
+# Pipeline: the alternatives table (synthetic quotes)
 
 
 def test_put_row(report):
@@ -1206,7 +1206,7 @@ def test_sessions_cover_week_of_weekend_quotes():
 
 
 # ---------------------------------------------------------------------------
-# Review fixes
+# Edge cases: wording check, currencies, invalid inputs, held funds
 
 
 def test_user_labels_and_tickers_do_not_break_the_wording_check():
@@ -1347,7 +1347,7 @@ def test_alternative_ids_are_unique_per_suggestion():
 
 
 # ---------------------------------------------------------------------------
-# Real-run fixes: a held fund is not its own hedge; scenario titles; contract size
+# A held fund is not its own hedge; scenario titles; contract size
 
 
 GOLD_UNIVERSE = [
@@ -1404,9 +1404,9 @@ def _gold_report(gld_shares=40.0, chain=True, lang="en", **kw):
 
 
 def test_held_liquid_fund_is_compared_with_options_on_itself():
-    # Seen in an end-to-end run: a large fund holding was picked as its own
-    # hedge ("effectiveness 100%, tracking error 0"). A liquid fund with listed
-    # options is compared with trimming and options on itself instead.
+    # A large fund holding must not be picked as its own hedge ("effectiveness
+    # 100%, tracking error 0"). A liquid fund with listed options is compared
+    # with trimming and options on itself instead.
     rep = _gold_report()
     sug = _sug(rep, "single:GLD")
     assert sug.options_on_holding is True

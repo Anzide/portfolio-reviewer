@@ -1,6 +1,6 @@
 """Factor betas on tradable ETF proxies.
 
-Method (research ``analytics-method.md`` sections 0, 2.2, 3, 7, 8):
+Method (docs/METHODOLOGY.md, section 4 "Factor model"):
 
 * **Factor set.** Five core factors, each a liquid ETF (raw daily total
   returns): US equity market ``SPY``, rates ``IEF``, US dollar index ``UUP``
@@ -632,7 +632,7 @@ MESSAGES: dict[str, Text] = {
 
 
 class FactorParams(Model):
-    """Parameters of :func:`estimate_factor_model`. Defaults follow the research."""
+    """Parameters of :func:`estimate_factor_model`."""
 
     window: int = Field(default=504, ge=10)  # daily returns ending at ``as_of`` (2 years)
     min_obs: int = Field(default=126, ge=10)  # full-confidence regression

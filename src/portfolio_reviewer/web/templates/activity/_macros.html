@@ -79,6 +79,7 @@
       <td class="small">
         <span class="muted">{{ (source_labels|default({})).get(e.source, e.source) }}</span>
         {% if row.url %}<a href="{{ row.url }}" rel="noopener noreferrer" target="_blank">{{ t("activity.events.open_link") }}</a>{% endif %}
+        {% if (e.type|string) == "stress_signal" and e.payload.get("attribution") %}<div class="muted">{{ t("activity.events.attribution", source=e.payload["attribution"]) }}</div>{% endif %}
       </td>
     </tr>
     {% endfor %}

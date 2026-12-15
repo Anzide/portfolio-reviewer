@@ -1,4 +1,5 @@
-"""Hedge suggestions, computed by code (research ``hedging-method.md``).
+"""Hedge suggestions, computed by code (docs/METHODOLOGY.md, section 7 "Hedge
+selection").
 
 The module is a deterministic pipeline. Every number is computed here; an LLM
 may later explain the resulting JSON but never picks instruments, strikes or
@@ -7,7 +8,7 @@ quantities.
 ``qualify -> select instrument -> size -> price alternatives -> scenarios ->
 tax flags -> freeze a scorable claim``
 
-Qualification (research 2)
+Qualification
     Targets are single long holdings, groups (the caller's sleeves, the risk
     module's correlation clusters, and *factor groups*: held names whose
     one-year R-squared to a non-market candidate fund is at least
@@ -31,7 +32,7 @@ Qualification (research 2)
     evaluated when names without a beta weigh more than
     ``beta_uncovered_tolerance``.
 
-Instrument (research 3)
+Instrument
     For every candidate fund (data: :data:`DEFAULT_UNIVERSE`, SPY and QQQ always
     included): minimum-variance beta, R-squared, out-of-sample hedge
     effectiveness (beta fitted on the ``window`` days before the test window,
@@ -42,7 +43,7 @@ Instrument (research 3)
     target strike, then the smaller rounding error, then the larger dollar
     volume. Leveraged and inverse funds are never the instrument.
 
-Sizing (research 4.1)
+Sizing
     ``N = beta * V``. Shares are rounded down. Contracts are notional-matched,
     ``k = round(N / (100 S))``, rounded down instead when that would exceed
     ``max_hedge_ratio``; coverage is ``k / k_exact``. When the coverage misses
@@ -50,12 +51,11 @@ Sizing (research 4.1)
     liquid) the next qualifying fund with a smaller contract is tried.
 
     ``max_hedge_ratio`` defaults to ``1 + HedgingConfig.sizing_tolerance`` (the
-    over-hedge the user accepts after rounding), not the research's 1.0: with
-    1.0 the research's own worked example (one QQQ contract = 107% of the
-    computed hedge) would be impossible, and every round-up would become a
-    round-down.
+    over-hedge the user accepts after rounding), not 1.0: with 1.0, a hedge
+    where one QQQ contract is 107% of the computed size would be impossible,
+    and every round-up would become a round-down.
 
-Alternatives (research 4.3, one table)
+Alternatives (one table)
     no hedge, trim, short the fund, daily-reset inverse funds (comparison rows
     only, with the decay formula and the FINRA RN 09-31 note), put, put
     spread, collar and covered call on held names (100-share lots only). Each
@@ -81,20 +81,20 @@ Not a hedge
     contract is larger than the position or the hedge allows, the rows are
     replaced by one sentence (``HedgeSuggestion.options_note``).
 
-Options (research 5)
+Options
     Implied volatility is recomputed from the mid with Black-Scholes-Merton
     (``analytics.options``), the rate from the caller's T-bill yield and the
-    dividend yield from ex-dates in ``(as_of - 365 days, as_of]`` (the research
-    cross-check fixed a window that caught a fifth payment); a forward rate
-    (last payment times frequency) is used when the last payment differs from
-    an earlier one in the window by more than 20%. The provider's IV field is
-    not used.
+    dividend yield from ex-dates in ``(as_of - 365 days, as_of]`` (open at the
+    start, so a payment exactly a year back is not counted as a fifth one); a
+    forward rate (last payment times frequency) is used when the last payment
+    differs from an earlier one in the window by more than 20%. The provider's
+    IV field is not used.
     A quote that fails the liquidity filter or whose mid gives no implied
     volatility is not used; when no usable quote is left the row says so
     instead of quoting a price. Time to expiry is calendar days / 365 from the
     close of ``as_of`` to the close of the expiry date.
 
-Claims (research 6)
+Claims
     Every alternative, the no-hedge baseline included, carries a frozen claim:
     the inputs (quantities, prices, beta, tracking error, rates), the
     condition ("the underlier closes at or below 90% of today's close before
@@ -102,7 +102,7 @@ Claims (research 6)
     if the condition is not met, the market-implied probability) and a
     :class:`VerificationSpec` (metric ``price_level``) for the condition.
 
-Refusals (research 7.1), enforced in code
+Refusals, enforced in code
     No order tickets; no size above ``max_hedge_ratio`` of the computed hedge;
     short positions only when ``allow_short_etf``; options only when
     ``allow_options``; no naked short options (a short call needs held shares
@@ -405,8 +405,8 @@ class PriorHedgeState(Model):
 
 
 class HedgeParams(Model):
-    """Thresholds and assumptions. Every default is from the research and is a
-    judgment call, not a standard."""
+    """Thresholds and assumptions. Every default is a judgment call, not a
+    standard."""
 
     # -- triggers (fractions of net liquidation unless stated)
     single_name_weight: float = Field(default=0.20, gt=0)  # T1
@@ -1363,7 +1363,7 @@ MESSAGES: dict[str, Text] = {
     },
 }
 
-# Tax flags (research 4.5): flags only, never conclusions.
+# Tax flags: flags only, never conclusions.
 TAX_TEXT: dict[str, tuple[Text, str]] = {
     "tax.constructive_sale": (
         {
@@ -1514,7 +1514,7 @@ TAX_TEXT: dict[str, tuple[Text, str]] = {
     ),
 }
 
-# Patterns that never appear in text written by this module (research 7.2).
+# Patterns that never appear in text written by this module.
 BANNED_PATTERNS: tuple[str, ...] = (
     r"\byou should\b",
     r"\bwe recommend\b",
@@ -1804,7 +1804,7 @@ def check_quote(
     as_of: date,
     params: HedgeParams | None = None,
 ) -> QuoteCheck:
-    """Liquidity filter of research 5.6: positive bid, spread at most 10% of the
+    """Liquidity filter: positive bid, spread at most 10% of the
     mid (or 0.10 when the mid is below 1.00), open interest at least
     ``max(500, 10 x contracts)``, a trade within the last 2 sessions, a standard
     100-share contract and no unreliable / stale flag from the provider."""
@@ -2151,7 +2151,7 @@ class _ChainCtx:
 
 
 def _choose_chain(symbol: str, ctx: _Ctx) -> tuple[_ChainCtx | None, str | None]:
-    """Expiry per research 5.2: DTE in ``[tenor - before, tenor + after]``,
+    """Expiry: DTE in ``[tenor - before, tenor + after]``,
     standard monthly preferred, then nearest the target tenor."""
     p = ctx.params
     lo, hi = p.target_tenor_days - p.tenor_days_before, p.target_tenor_days + p.tenor_days_after
@@ -3636,7 +3636,8 @@ def _own_name_alts(sym: str, target: HedgeTarget, ctx: _Ctx) -> list[_Built]:
 
 
 def _enforce_refusals(b: _Built, cap_notional: float | None, ctx: _Ctx) -> None:
-    """Research 7.1, checked on every priced row after it is built."""
+    """The refusals listed in the module docstring, checked on every priced row
+    after it is built."""
     alt = b.alt
     if alt.status in ("excluded", "refused", "not_evaluated"):
         return
@@ -4062,7 +4063,7 @@ def _build_suggestion(
             )
         notes.append(ctx.t("ranked_by_regression"))
 
-    # -- option instrument (research 4.1 smaller-contract fallback)
+    # -- option instrument (smaller-contract fallback, see "Sizing" above)
     option_m: InstrumentMetrics | None = None
     option_res = None
     fallback: str | None = None

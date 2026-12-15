@@ -212,7 +212,7 @@
         "withdraw": "Stop using Yahoo Finance",
         "sent": "ticker symbols only; never quantities, amounts or account details",
         "get": "daily price history, classification, option chains, fund holdings, dividend and earnings dates",
-        "terms": "Yahoo has no official API, and its terms restrict automated access"
+        "terms": "no official API; Yahoo's terms forbid automated collection without permission, and yfinance presents itself to Yahoo as a Chrome browser; at your own risk, for personal use only"
       },
       "contact": {
         "title": "Contact email",
@@ -266,7 +266,7 @@
         "withdraw": "Stop using the headline feeds",
         "get": "recent headlines about your holdings from Google News and Yahoo Finance",
         "sent": "company names or ticker symbols",
-        "terms": "both sites restrict automated access"
+        "terms": "Google News and Yahoo do not permit automated reading of these feeds (terms and robots.txt); at your own risk, for personal use only"
       },
       "account": {
         "title": "Account type",
@@ -304,6 +304,7 @@
       "has_errors": "Nothing was saved. Fix the marked fields.",
       "judgment": "judgment call",
       "judgment_hint": "A threshold chosen by judgment, not an industry standard.",
+      "config_only": "Change it in config.toml",
       "broker_setup_link": "Broker setup",
       "llm_status": "LLM backend status",
       "agents": "Per-agent overrides",
@@ -406,8 +407,10 @@
         "range": "Enter a value from {low} to {high}.",
         "time": "Enter a time as HH:MM, e.g. 07:30.",
         "email": "Enter an email address such as name@example.com.",
+        "email_placeholder": "Use a real address: it is sent to sec.gov and bls.gov.",
         "currency": "Enter a three-letter currency code such as USD.",
         "symbol": "Enter a ticker symbol such as SPY.",
+        "model": "Enter a model name: no spaces, and it cannot start with \"-\".",
         "chain_empty": "List at least one LLM backend.",
         "chain_unknown": "Unknown LLM backend: {names}. Use: {known}.",
         "chain_duplicate": "List each LLM backend once.",
@@ -446,7 +449,7 @@
         },
         "marketdata": {
           "yahoo_consent": "Use Yahoo Finance",
-          "yahoo_consent_help": "Sends ticker symbols only. Yahoo has no official API and restricts automated access.",
+          "yahoo_consent_help": "Sends ticker symbols only. Yahoo's terms forbid automated collection without permission; yfinance presents itself as a Chrome browser. At your own risk, for personal use only.",
           "history_years": "Price history to download",
           "asset_class_overrides": "Asset class corrections",
           "api_keys": {
@@ -515,7 +518,7 @@
         },
         "events": {
           "news_feeds_consent": "Use Google News and Yahoo headline feeds",
-          "news_feeds_consent_help": "Both sites restrict automated access. Kept separate from the Yahoo Finance prices switch."
+          "news_feeds_consent_help": "Google News and Yahoo do not permit automated reading of these feeds (terms and robots.txt). At your own risk, for personal use only. Separate from the Yahoo Finance prices switch."
         },
         "account": {
           "capability": "Cash or margin account",

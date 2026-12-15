@@ -67,6 +67,7 @@ from pydantic import ValidationError
 from starlette.datastructures import FormData
 
 from ...agents.factsheet import FactIndex, facts_data
+from ...agents.validate import fetched_document_urls
 from ...config import Config
 from ...events import SourceStatus, source_status
 from ...events.macro import is_bill_auction
@@ -226,7 +227,7 @@ def holdings_of(snapshot: PortfolioSnapshot | None) -> list[Holding]:
 class LatestFacts:
     run: Run | None = None
     facts: ReviewFacts | None = None
-    unreadable: bool = False  # stored, but no longer matches the facts model
+    unreadable: bool = False  # stored, but does not match the facts model
 
     @property
     def section_errors(self) -> dict[str, str]:
@@ -1400,7 +1401,7 @@ class EvidenceView:
     quoted: str | None  # the value as the agent quoted it
     found: bool | None  # None: not checkable here (no facts for the run)
     value: str | None  # the value at the path in the run's facts / the event title
-    url: str | None  # documents and events with a link
+    url: str | None  # an event's link, or a document the app fetched (render.evidence_url)
     current_setting: bool = False  # resolved against today's settings, not the run's
     unconfirmed: bool = False  # a web page the LLM backend did not report as a source
 
@@ -1411,6 +1412,7 @@ def evidence_views(
     index = FactIndex(facts) if facts is not None else None
     settings_index = FactIndex(facts_data(facts, config.review)) if facts is not None else None
     unconfirmed = render.unconfirmed_pages([finding], facts).get(finding.id, frozenset())
+    fetched = fetched_document_urls(facts) if facts is not None else frozenset()
     out = []
     for ev in finding.evidence:
         ref = ev.ref.strip()
@@ -1443,7 +1445,7 @@ def evidence_views(
                 )
             )
         else:
-            url = render.safe_url(ref)
+            url = render.evidence_url(ev, fetched)
             out.append(
                 EvidenceView(
                     "document",

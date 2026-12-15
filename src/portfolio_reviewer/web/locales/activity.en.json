@@ -41,6 +41,7 @@
       "items": "items {items}",
       "more": "Summary",
       "open_link": "Open",
+      "attribution": "Data: {source}",
       "date_conflict": "Sources disagree on the date",
       "market_show": "Show {count} minor market events",
       "market_show_one": "Show {count} minor market event",

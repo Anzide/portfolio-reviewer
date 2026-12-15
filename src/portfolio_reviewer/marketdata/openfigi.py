@@ -3,8 +3,8 @@
 Used to give N-PORT holdings (which carry only CUSIP and ISIN) a ticker, so
 that a fund's constituents can be joined with the user's own positions.
 
-Limits (research ``market-data.md`` section 3.5, checked against the API
-documentation and live headers on 2026-12-12):
+Limits (checked against the API documentation and live headers on
+2026-12-12):
 
 * without a key: 25 requests per minute and at most 10 jobs per request;
 * with a free key (header ``X-OPENFIGI-APIKEY``): 250 requests per minute and

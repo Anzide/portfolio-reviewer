@@ -5,8 +5,8 @@ classification of every symbol, the fund holdings that are known and, for
 options, the market inputs per underlying, and returns an ``ExposureReport``.
 It reads no store, no network and no clock.
 
-Method (``data/research/analytics-method.md`` section 1)
---------------------------------------------------------
+Method (docs/METHODOLOGY.md, section 2 "Exposure and look-through")
+-------------------------------------------------------------------
 * **Exposure per position.** Stocks, ETFs and funds: market value in base
   currency. Options: delta-adjusted notional ``q * m * delta * S`` (converted
   with the position's FX rate) added to the underlying; the option's own market
@@ -237,7 +237,7 @@ class OptionMarketInputs(Model):
 
 
 class ExposureParams(Model):
-    """Thresholds and curated lists. Defaults follow the research notes."""
+    """Thresholds and curated lists."""
 
     # Holdings covering less than this share of a fund are "partial".
     full_coverage_threshold: float = Field(default=0.90, gt=0, le=1, allow_inf_nan=False)
@@ -254,7 +254,7 @@ class ExposureParams(Model):
     )
     # Back implied volatility out of the option's own mark before using ``OptionMarketInputs.vol``.
     prefer_mark_implied_vol: bool = True
-    # Implied volatilities outside this range are unreliable (market-data.md section 7).
+    # Implied volatilities outside this range are unreliable.
     min_reliable_iv: float = Field(default=0.01, gt=0, allow_inf_nan=False)
     max_reliable_iv: float = Field(default=5.0, gt=0, allow_inf_nan=False)
     # Rate used when ``OptionMarketInputs.rate`` is missing; the report flags it.
@@ -1509,8 +1509,9 @@ def _look_through(
             n=n_invalid,
         )
     raw_sum = sum(h.weight for h in valid)
-    # Weights relative to net assets are renormalised by the sum of the long
-    # weights (market-data.md 3.4, correction after cross-check).
+    # Weights relative to net assets (such as N-PORT ``pctVal``) are renormalised
+    # by the sum of the long weights: with shorts or borrowing, the long weights
+    # of a fund can add up to more than 100%.
     long_sum = sum(h.weight for h in valid if h.weight > 0)
     scale = 1.0
     if long_sum > 1.0 + params.holdings_sum_tolerance:

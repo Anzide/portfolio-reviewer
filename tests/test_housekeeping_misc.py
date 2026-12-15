@@ -1,8 +1,7 @@
 """Dividend, margin, cash, concentration and corporate-action housekeeping checks.
 
-Expected values are the hand-checkable examples of the check table in
-data/research/housekeeping-rules.md (section 9). Symbols other than the public
-tickers named in the research examples are synthetic; every amount is made up.
+Expected values are hand-checkable examples. Symbols other than public tickers
+are synthetic; every amount is made up.
 """
 
 import json
@@ -138,8 +137,8 @@ def trade(inst, day, side, qty, price, hour=15, account=ACCT) -> Trade:
 # == dividends ==================================================================
 
 
-def test_dv1_short_stock_owes_dividend_and_long_holdings_summarised():
-    # Research: short 100 XYZ, div $0.50 ex 2026-12-15 -> warning "owe $50".
+def test_upcoming_dividend_short_stock_owes_dividend_and_long_holdings_summarised():
+    # Example: short 100 XYZ, div $0.50 ex 2026-12-15 -> warning "owe $50".
     cas = [
         CorporateAction(
             symbol="XYZ", kind=CorporateActionKind.DIVIDEND, ex_date=D(2026, 12, 15), amount=0.5
@@ -171,7 +170,7 @@ def test_dv1_short_stock_owes_dividend_and_long_holdings_summarised():
     assert "paid on 2027-01-05" in long.body
 
 
-def test_dv1_pay_dates_of_accruals():
+def test_upcoming_dividend_pay_dates_of_accruals():
     accrual = DividendAccrual(
         instrument_key="SPY",
         ex_date=D(2026, 12, 1),
@@ -186,8 +185,8 @@ def test_dv1_pay_dates_of_accruals():
     assert "$42.10 to be paid on 2026-12-15" in pay.body
 
 
-def test_dv2_accrual_past_pay_date_is_warning():
-    # Research: accrual $42.10 pay 2026-10-31 still open on 2026-12-12 -> warning.
+def test_accrual_past_pay_date_is_warning():
+    # Example: accrual $42.10 pay 2026-10-31 still open on 2026-12-12 -> warning.
     accrual = DividendAccrual(
         instrument_key="SPY",
         ex_date=D(2026, 10, 24),
@@ -206,7 +205,7 @@ def test_dv2_accrual_past_pay_date_is_warning():
     assert "$42.10" in r.title and "2026-10-31" in r.title
 
 
-def test_dv2_within_grace_and_missing_pay_date():
+def test_accrual_within_grace_and_missing_pay_date():
     recent = DividendAccrual(
         instrument_key="SPY",
         ex_date=D(2026, 12, 1),
@@ -223,8 +222,8 @@ def test_dv2_within_grace_and_missing_pay_date():
     assert ne[0].instrument_keys == ["ABC"]
 
 
-def test_dv3_payment_in_lieu_at_risk_from_margin_debit():
-    # Research: cash -$20,000; holdings $50,000 going ex this week ->
+def test_payment_in_lieu_at_risk_from_margin_debit():
+    # Example: cash -$20,000; holdings $50,000 going ex this week ->
     # min($50,000, 1.4 x $20,000) = $28,000 may receive PIL.
     cas = [
         CorporateAction(
@@ -243,7 +242,7 @@ def test_dv3_payment_in_lieu_at_risk_from_margin_debit():
     assert "not tax advice" in r.body
 
 
-def test_dv3_received_payment_in_lieu():
+def test_payment_in_lieu_received():
     txn = CashTransaction(
         transaction_id="c1",
         account_id=ACCT,
@@ -262,7 +261,7 @@ def test_dv3_received_payment_in_lieu():
     assert "margin loan" in r.body
 
 
-def test_dv3_ira_profile_is_not_evaluated():
+def test_payment_in_lieu_ira_profile_is_not_evaluated():
     ctx = ctx_for(tax=TaxConfig(profile="us_ira"))
     results, ne = run(ctx, "dividends.payment_in_lieu")
     assert not results and ne[0].reason_code is NotEvaluatedReason.TAX_PROFILE
@@ -289,8 +288,8 @@ def _dividend_txns(withheld: float) -> list[CashTransaction]:
     ]
 
 
-def test_dv4_withholding_above_treaty_rate_is_warning():
-    # Research: gross $100, withheld $30, treaty 15% -> warning.
+def test_withholding_above_treaty_rate_is_warning():
+    # Example: gross $100, withheld $30, treaty 15% -> warning.
     ctx = ctx_for(
         [pos(stock("XYZ"), 100, 50)],
         tax=TaxConfig(profile="non_us"),
@@ -303,7 +302,7 @@ def test_dv4_withholding_above_treaty_rate_is_warning():
     assert "30.0% withheld, 15.0% expected" in r.title
 
 
-def test_dv4_matching_rate_missing_treaty_and_us_profile():
+def test_withholding_matching_rate_missing_treaty_and_us_profile():
     base = {"tax": TaxConfig(profile="non_us"), "cash_transactions": _dividend_txns(15.0)}
     ok = ctx_for(extras=HousekeepingExtras(treaty_withholding_rate=0.15), **base)
     assert run(ok, "dividends.withholding_rate") == ([], [])
@@ -317,7 +316,7 @@ def test_dv4_matching_rate_missing_treaty_and_us_profile():
 
 # == margin =====================================================================
 
-RESEARCH_BANDS = ReviewConfig(margin_cushion_warning=0.15, margin_cushion_critical=0.08)
+CUSHION_BANDS = ReviewConfig(margin_cushion_warning=0.15, margin_cushion_critical=0.08)
 
 
 @pytest.mark.parametrize(
@@ -330,8 +329,8 @@ RESEARCH_BANDS = ReviewConfig(margin_cushion_warning=0.15, margin_cushion_critic
         (31_000, None),
     ],
 )
-def test_mg1_cushion_bands_from_research_table(el, expected):
-    ctx = ctx_for(acct_summary=summary(excess_liquidity=el), review=RESEARCH_BANDS)
+def test_cushion_bands(el, expected):
+    ctx = ctx_for(acct_summary=summary(excess_liquidity=el), review=CUSHION_BANDS)
     results, _ = run(ctx, "margin.cushion")
     if expected is None:
         assert results == []
@@ -340,7 +339,7 @@ def test_mg1_cushion_bands_from_research_table(el, expected):
         assert results[0].facts["cushion"] == pytest.approx(el / 100_000)
 
 
-def test_mg1_default_bands_follow_review_config():
+def test_cushion_default_bands_follow_review_config():
     # Defaults: warning below 25%, critical below 10% (IBKR's own 10% warning).
     ctx = ctx_for(acct_summary=summary(excess_liquidity=8_000))
     (r,), _ = run(ctx, "margin.cushion")
@@ -348,12 +347,12 @@ def test_mg1_default_bands_follow_review_config():
     assert r.facts["bands"]["critical_below"] == 0.10
 
 
-def test_mg1b_price_shock_distance():
-    # Research: EL $8,000, long stock $120,000, maintenance 25% -> 8,000 / 90,000 = 8.9%.
+def test_cushion_price_shock_distance():
+    # Example: EL $8,000, long stock $120,000, maintenance 25% -> 8,000 / 90,000 = 8.9%.
     ctx = ctx_for(
         [pos(stock("XYZ"), 1_200, 100)],
         acct_summary=summary(nlv=100_000, excess_liquidity=8_000),
-        review=RESEARCH_BANDS,
+        review=CUSHION_BANDS,
     )
     (r,), _ = run(ctx, "margin.cushion")
     assert r.facts["price_drop_to_zero_excess"] == pytest.approx(8_000 / 90_000, abs=1e-6)
@@ -363,7 +362,7 @@ def test_mg1b_price_shock_distance():
     assert "A 8.9% drop" in r.body and "$8,000, 8.0% of your $100,000 account" in r.body
 
 
-def test_mg1_missing_excess_liquidity_is_not_evaluated_never_estimated():
+def test_cushion_missing_excess_liquidity_is_not_evaluated_never_estimated():
     ctx = ctx_for([pos(stock("XYZ"), 1_200, 100)])
     results, ne = run(ctx, "margin.cushion")
     assert results == []
@@ -371,8 +370,8 @@ def test_mg1_missing_excess_liquidity_is_not_evaluated_never_estimated():
     assert "does not estimate" in ne[0].reason
 
 
-def test_mg2_leverage_bands():
-    # Research: GPV 180,000 / NLV 100,000 = 1.8 -> warning.
+def test_leverage_bands():
+    # Example: GPV 180,000 / NLV 100,000 = 1.8 -> warning.
     ctx = ctx_for(acct_summary=summary(gross_position_value=180_000))
     (r,), _ = run(ctx, "margin.leverage")
     assert r.severity is Severity.WARNING and r.facts["leverage"] == pytest.approx(1.8)
@@ -383,7 +382,7 @@ def test_mg2_leverage_bands():
     assert run(ctx, "margin.leverage") == ([], [])  # 1.2 is not above 1.2
 
 
-def test_mg2_gross_value_from_positions_when_broker_gives_none():
+def test_leverage_gross_value_from_positions_when_broker_gives_none():
     ctx = ctx_for([pos(stock("XYZ"), 1_000, 100), pos(stock("ABC"), -300, 100)])
     (r,), _ = run(ctx, "margin.leverage")
     assert r.facts["gross_position_value"] == pytest.approx(130_000)
@@ -391,8 +390,8 @@ def test_mg2_gross_value_from_positions_when_broker_gives_none():
     assert r.severity is Severity.INFO
 
 
-def test_mg3_negative_sma_near_end_of_day_is_critical():
-    # Research: SMA -$500 at 15:30 ET -> critical.
+def test_negative_sma_near_end_of_day_is_critical():
+    # Example: SMA -$500 at 15:30 ET -> critical.
     at = datetime(2026, 12, 11, 20, 30, tzinfo=UTC)  # 15:30 ET
     ctx = ctx_for(extras=margin_acct(margin=MarginValues(sma=-500, observed_at=at, source="tws")))
     (r,), _ = run(ctx, "margin.sma")
@@ -402,7 +401,7 @@ def test_mg3_negative_sma_near_end_of_day_is_critical():
     assert run(ctx, "margin.sma")[0][0].severity is Severity.WARNING
 
 
-def test_mg3_missing_sma_margin_vs_cash_account():
+def test_missing_sma_margin_vs_cash_account():
     results, ne = run(ctx_for(extras=margin_acct()), "margin.sma")
     assert ne[0].reason_code is NotEvaluatedReason.MISSING_DATA
     cash = HousekeepingExtras(account=AccountProfile(capability="cash"))
@@ -410,8 +409,8 @@ def test_mg3_missing_sma_margin_vs_cash_account():
     assert ne[0].reason_code is NotEvaluatedReason.NOT_APPLICABLE
 
 
-def test_mg4_look_ahead_deficit_is_warning():
-    # Research: look-ahead EL -$1,200 -> warning.
+def test_look_ahead_deficit_is_warning():
+    # Example: look-ahead EL -$1,200 -> warning.
     ctx = ctx_for(extras=margin_acct(margin=MarginValues(look_ahead_excess_liquidity=-1_200)))
     (r,), _ = run(ctx, "margin.look_ahead")
     assert r.severity is Severity.WARNING and "-$1,200" in r.title
@@ -419,8 +418,8 @@ def test_mg4_look_ahead_deficit_is_warning():
     assert ne[0].reason_code is NotEvaluatedReason.MISSING_DATA
 
 
-def test_mg5_day_trades_shown_only_when_supplied_and_entity_subject():
-    # Research: DayTradesRemaining = 1 -> info "1 day trade left".
+def test_day_trades_shown_only_when_supplied_and_entity_subject():
+    # Example: DayTradesRemaining = 1 -> info "1 day trade left".
     acct = AccountProfile(capability="margin", ib_entity="IBLLC-US")
     ctx = ctx_for(
         extras=HousekeepingExtras(account=acct, margin=MarginValues(day_trades_remaining=1))
@@ -445,8 +444,8 @@ def test_pdt_entity_gate():
 # == cash =======================================================================
 
 
-def test_ca1_idle_cash_with_ibkr_interest_terms():
-    # Research: cash $30,000, NLV $100,000, target 5% -> 30% > 15% -> info;
+def test_idle_cash_with_ibkr_interest_terms():
+    # Example: cash $30,000, NLV $100,000, target 5% -> 30% > 15% -> info;
     # at IBKR the first $10,000 earns 0%.
     ctx = ctx_for(
         acct_summary=summary(cash=30_000),
@@ -462,7 +461,7 @@ def test_ca1_idle_cash_with_ibkr_interest_terms():
     assert "$10,000 of it earns no interest" in r.body
 
 
-def test_ca1_below_threshold_and_scaled_rate_for_small_accounts():
+def test_idle_cash_below_threshold_and_scaled_rate_for_small_accounts():
     assert run(ctx_for(acct_summary=summary(cash=15_000)), "cash.idle") == ([], [])
     ctx = ctx_for(acct_summary=summary(nlv=50_000, cash=20_000))
     (r,), _ = run(ctx, "cash.idle")
@@ -470,8 +469,8 @@ def test_ca1_below_threshold_and_scaled_rate_for_small_accounts():
     assert "50.0% of its posted rate" in r.body
 
 
-def test_ca2_borrowing_while_holding_sgov():
-    # Research: cash -$20,000, SGOV $50,000, rate 6.0% -> 20,000 x 0.06 / 360 x 30 = $100.
+def test_borrowing_while_holding_sgov():
+    # Example: cash -$20,000, SGOV $50,000, rate 6.0% -> 20,000 x 0.06 / 360 x 30 = $100.
     ctx = ctx_for(
         [pos(stock("SGOV", AssetClass.ETF), 500, 100)],
         acct_summary=summary(cash=-20_000),
@@ -484,8 +483,8 @@ def test_ca2_borrowing_while_holding_sgov():
     assert "about $100.00 a month at 6.00%" in r.body
 
 
-def test_ca3_margin_loan_bands():
-    # Research: cash -$25,000, NLV $100,000 -> 25% -> warning.
+def test_margin_loan_bands():
+    # Example: cash -$25,000, NLV $100,000 -> 25% -> warning.
     ctx = ctx_for(acct_summary=summary(cash=-25_000), extras=margin_acct())
     (r,), _ = run(ctx, "cash.margin_loan")
     assert r.severity is Severity.WARNING and r.facts["borrow_ratio"] == pytest.approx(0.25)
@@ -494,8 +493,8 @@ def test_ca3_margin_loan_bands():
     assert run(ctx, "cash.margin_loan")[0][0].severity is Severity.INFO
 
 
-def test_ca4_sale_of_position_bought_with_unsettled_proceeds():
-    # Research: cash account: sell A Mon (settles Tue), buy B Mon, sell B Mon -> warning.
+def test_sale_of_position_bought_with_unsettled_proceeds():
+    # Example: cash account: sell A Mon (settles Tue), buy B Mon, sell B Mon -> warning.
     a, b = stock("AAA"), stock("BBB")
     mon = D(2026, 12, 7)
     trades = [
@@ -513,7 +512,7 @@ def test_ca4_sale_of_position_bought_with_unsettled_proceeds():
     assert "§220.8(c)" in r.body
 
 
-def test_ca4_resale_after_settlement_is_fine_and_ira_margin_is_out_of_scope():
+def test_resale_after_settlement_is_fine_and_ira_margin_is_out_of_scope():
     a, b = stock("AAA"), stock("BBB")
     trades = [
         trade(a, D(2026, 12, 7), Side.SELL, 10, 100),
@@ -566,8 +565,8 @@ def test_unknown_account_type_names_the_source_and_the_account_setting(source, l
         assert ne.detail == {"missing": "account_type", "broker_source": source}
 
 
-def test_ca5_negative_cash_in_ira_is_critical():
-    # Research: IRA cash -$12 -> critical.
+def test_negative_cash_in_ira_is_critical():
+    # Example: IRA cash -$12 -> critical.
     ctx = ctx_for(
         acct_summary=summary(cash=-12),
         cash_balances=[CashBalance(currency="USD", amount=-12, amount_base=-12)],
@@ -585,8 +584,8 @@ def test_ca5_negative_cash_in_ira_is_critical():
 # == concentration ==============================================================
 
 
-def test_cc1_single_name_with_option_delta_supplied():
-    # Research: NVDA shares $15,000 + call delta exposure $7,000, NLV $100,000 -> 22%.
+def test_single_name_with_option_delta_supplied():
+    # Example: NVDA shares $15,000 + call delta exposure $7,000, NLV $100,000 -> 22%.
     call = opt("NVDA", D(2027, 6, 18), OptionRight.CALL, 150)
     ctx = ctx_for(
         [pos(stock("NVDA"), 100, 150), pos(call, 1, 30)],
@@ -600,7 +599,7 @@ def test_cc1_single_name_with_option_delta_supplied():
     assert "+15.0% held directly" in r.body and "+7.0% delta from options" in r.body
 
 
-def test_cc1_bands_and_exemptions():
+def test_single_name_bands_and_exemptions():
     ctx = ctx_for(
         [
             pos(stock("AAA"), 360, 100),  # 36% -> critical
@@ -616,7 +615,7 @@ def test_cc1_bands_and_exemptions():
     }
 
 
-def test_cc1_option_delta_from_its_own_mark_and_unpriced_option():
+def test_single_name_option_delta_from_its_own_mark_and_unpriced_option():
     call = opt("XYZ", D(2027, 6, 18), OptionRight.CALL, 100)
     unpriced = opt("ABC", D(2027, 6, 18), OptionRight.CALL, 100)
     ctx = ctx_for(
@@ -630,8 +629,8 @@ def test_cc1_option_delta_from_its_own_mark_and_unpriced_option():
     assert ne[0].instrument_keys == [unpriced.key]
 
 
-def test_cc2_cluster_concentration():
-    # Research: NVDA 22% + SOXX 19% = 41% -> warning.
+def test_cluster_concentration():
+    # Example: NVDA 22% + SOXX 19% = 41% -> warning.
     ctx = ctx_for(
         [pos(stock("NVDA"), 220, 100), pos(stock("SOXX", AssetClass.ETF), 190, 100)],
         extras=HousekeepingExtras(
@@ -646,13 +645,13 @@ def test_cc2_cluster_concentration():
     assert "0.88" in r.body and "Semiconductors (NVDA, SOXX) is 41.0%" in r.title
 
 
-def test_cc2_without_risk_report_is_not_evaluated():
+def test_cluster_without_risk_report_is_not_evaluated():
     results, ne = run(ctx_for([pos(stock("NVDA"), 220, 100)]), "concentration.cluster")
     assert not results and ne[0].reason_code is NotEvaluatedReason.MISSING_DATA
 
 
-def test_cc3_leftovers():
-    # Research: 0.37 GOOG worth $70 -> info.
+def test_leftovers():
+    # Example: 0.37 GOOG worth $70 -> info.
     old_lot = Lot(
         instrument_key="OLD",
         open_datetime=datetime(2025, 1, 6),
@@ -682,8 +681,8 @@ def test_cc3_leftovers():
     assert "0.37 GOOG: $70.00" in r.body and "fractional-share permission" in r.body
 
 
-def test_cc4_no_thesis():
-    # Research: NVDA 22% with no thesis -> warning.
+def test_no_thesis():
+    # Example: NVDA 22% with no thesis -> warning.
     now = datetime(2026, 1, 5, tzinfo=UTC)
     thesis = Thesis(
         id="t1",
@@ -706,8 +705,8 @@ def test_cc4_no_thesis():
     assert ne[0].reason_code is NotEvaluatedReason.MISSING_DATA
 
 
-def test_cc5_stale_thesis():
-    # Research: last reviewed 2026-05-01 -> info.
+def test_stale_thesis():
+    # Example: last reviewed 2026-05-01 -> info.
     created = datetime(2026, 1, 5, tzinfo=UTC)
     stale = Thesis(
         id="t1",
@@ -753,8 +752,8 @@ def sec_event(form: str, day: date, symbol: str, **payload) -> Event:
     )
 
 
-def test_cx1_tender_offer_on_holding_is_warning():
-    # Research: hold RPID; SC TO-T/A filed 2026-12-09 -> warning.
+def test_pending_action_tender_offer_on_holding_is_warning():
+    # Example: hold RPID; SC TO-T/A filed 2026-12-09 -> warning.
     ctx = ctx_for(
         [pos(stock("RPID"), 100, 5)],
         events=[
@@ -769,7 +768,7 @@ def test_cx1_tender_offer_on_holding_is_warning():
     assert "election through your broker" in r.body
 
 
-def test_cx1_delisting_form_items_and_deadline():
+def test_pending_action_delisting_form_items_and_deadline():
     events = [
         sec_event("25-NSE", D(2026, 12, 8), "AAA"),
         sec_event("8-K", D(2026, 12, 4), "BBB", items=["1.01", "9.01"]),
@@ -789,12 +788,12 @@ def test_cx1_delisting_form_items_and_deadline():
     assert by_sym["DDD"].deadline == D(2026, 12, 15)
 
 
-def test_cx1_without_events_is_not_evaluated():
+def test_pending_action_without_events_is_not_evaluated():
     results, ne = run(ctx_for([pos(stock("AAA"), 1, 1)]), "corporate.pending")
     assert ne[0].reason_code is NotEvaluatedReason.MISSING_DATA
 
 
-def test_cx2_listing_and_halts():
+def test_listing_and_halts():
     listing = ListingData(
         directory_date=AS_OF,
         previously_listed=["GONE", "NEW1", "HALT"],
@@ -834,8 +833,8 @@ def _split_ctx(qty_after: float, ratio: float = 10.0, prev_qty: float = 10.0) ->
     )
 
 
-def test_cx3_split_reflected_and_not_reflected():
-    # Research: NVDA 10:1 on 2024-06-10: 10 sh -> 100 sh OK; 10 -> 10 -> warning.
+def test_split_reflected_and_not_reflected():
+    # Example: NVDA 10:1 on 2024-06-10: 10 sh -> 100 sh OK; 10 -> 10 -> warning.
     (r,), _ = run(_split_ctx(100), "corporate.split")
     assert r.severity is Severity.INFO and r.facts["consistent"] is True
     assert "10-for-1" in r.title
@@ -844,7 +843,7 @@ def test_cx3_split_reflected_and_not_reflected():
     assert r.facts["expected_quantity"] == pytest.approx(100)
 
 
-def test_cx3_reverse_split_with_cash_in_lieu():
+def test_reverse_split_with_cash_in_lieu():
     # 1-for-10 on 25 shares -> 2.5; the half share is paid in cash -> 2 shares.
     (r,), _ = run(_split_ctx(2, ratio=0.1, prev_qty=25), "corporate.split")
     assert r.severity is Severity.WARNING  # reverse split
@@ -852,7 +851,7 @@ def test_cx3_reverse_split_with_cash_in_lieu():
     assert "1-for-10" in r.title
 
 
-def test_cx3_without_previous_snapshot_is_not_evaluated():
+def test_split_without_previous_snapshot_is_not_evaluated():
     split = CorporateAction(
         symbol="NVDA", kind=CorporateActionKind.SPLIT, ex_date=D(2026, 12, 1), ratio=10.0
     )
@@ -905,7 +904,7 @@ def test_margin_values_reject_naive_timestamps():
         MarginValues(sma=-500, observed_at=datetime(2026, 12, 11, 15, 30))
 
 
-def test_mg3_stale_observation_is_not_critical_and_deadline_is_the_review_date():
+def test_sma_stale_observation_is_not_critical_and_deadline_is_the_review_date():
     at = datetime(2026, 12, 9, 20, 30, tzinfo=UTC)  # 15:30 ET two days before AS_OF
     ctx = ctx_for(extras=margin_acct(margin=MarginValues(sma=-500, observed_at=at)))
     (r,), _ = run(ctx, "margin.sma")
@@ -915,8 +914,8 @@ def test_mg3_stale_observation_is_not_critical_and_deadline_is_the_review_date()
 
 
 def test_special_dividend_ignores_an_ordinary_dividend_raise():
-    # Regular dividends are never adjusted by OCC, however large (research 8.1): a 30%
-    # raise is not a special dividend. Five times the recent median is flagged.
+    # Regular dividends are never adjusted by OCC, however large: a 30% raise is
+    # not a special dividend. Five times the recent median is flagged.
     call = opt("XYZ", D(2027, 1, 15), OptionRight.CALL, 50)
 
     def dist(amount: float, ratio: float) -> Event:
@@ -938,7 +937,7 @@ def test_special_dividend_ignores_an_ordinary_dividend_raise():
     assert r.facts["amount_per_share"] == 2.5
 
 
-def test_cx1_matches_a_lower_case_primary_symbol():
+def test_pending_action_matches_a_lower_case_primary_symbol():
     ev = Event(
         id="e1",
         dedupe_key="sec:x",
@@ -953,7 +952,7 @@ def test_cx1_matches_a_lower_case_primary_symbol():
     assert r.instrument_keys == ["RPID"]
 
 
-def test_cc1_non_finite_supplied_exposure_falls_back_to_the_option_mark():
+def test_single_name_non_finite_supplied_exposure_falls_back_to_the_option_mark():
     call = opt("NVDA", D(2027, 1, 15), OptionRight.CALL, 100)
     ctx = ctx_for(
         [pos(stock("NVDA"), 150, 100), pos(call, 1, 10.0)],
@@ -976,14 +975,14 @@ def _stale_ctx(lot_day: date, trades: list[Trade] | None = None) -> ReviewContex
     return ctx_for([pos(stock("OLD"), 4, 100)], lots=[lot], trades=trades or [])
 
 
-def test_cc3_stale_means_untouched_for_more_than_365_days():
+def test_leftovers_stale_means_untouched_for_more_than_365_days():
     # AS_OF 2026-12-11; 365 days earlier is 2025-12-11.
     assert run(_stale_ctx(D(2025, 12, 11)), "concentration.leftovers") == ([], [])
     (r,), _ = run(_stale_ctx(D(2025, 12, 10)), "concentration.leftovers")
     assert r.facts["positions"][0]["reasons"] == ["stale"]
 
 
-def test_cc3_trade_in_another_household_account_does_not_refresh_the_position():
+def test_leftovers_trade_in_another_household_account_does_not_refresh_the_position():
     other = trade(stock("OLD"), D(2026, 11, 2), Side.BUY, 1, 100, account="U2")
     (r,), _ = run(_stale_ctx(D(2025, 1, 6), [other]), "concentration.leftovers")
     assert r.facts["positions"][0]["reasons"] == ["stale"]
@@ -991,10 +990,10 @@ def test_cc3_trade_in_another_household_account_does_not_refresh_the_position():
     assert run(_stale_ctx(D(2025, 1, 6), [mine]), "concentration.leftovers") == ([], [])
 
 
-# == end-to-end run fixes (2026-12) =============================================
+# == concentration wording, glossary, margin source, 8-K severity ===============
 
 
-def test_cc1_direct_holding_only_does_not_repeat_the_share():
+def test_single_name_direct_holding_only_does_not_repeat_the_share():
     # A plain holding: the second figure would equal the first, so it is left out.
     ctx = ctx_for([pos(stock("GLD", AssetClass.ETF), 251, 100)])
     (r,), _ = run(ctx, "concentration.single_name")
@@ -1006,7 +1005,7 @@ def test_cc1_direct_holding_only_does_not_repeat_the_share():
     assert rz.body == "GLD 占你账户的 25.1%（$25,100）。"
 
 
-def test_cc1_options_only_says_where_the_exposure_comes_from_without_repeating_it():
+def test_single_name_options_only_says_where_the_exposure_comes_from_without_repeating_it():
     call = opt("XYZ", D(2027, 6, 18), OptionRight.CALL, 100)
     ctx = ctx_for(
         [pos(call, 1, 30)],
@@ -1031,7 +1030,7 @@ def test_chinese_texts_use_the_glossary():
             assert word not in text, f"{path.name} contains {word}"
 
 
-def test_cc4_unpriced_option_is_not_shown_as_zero_share():
+def test_no_thesis_unpriced_option_is_not_shown_as_zero_share():
     # Two NVDA puts with no underlying price: their delta cannot be computed, so
     # NVDA's share of the account is unknown. It must not be reported as 0.0%
     # nor put in the "smaller positions" bucket on that basis.
@@ -1059,7 +1058,7 @@ def test_cc4_unpriced_option_is_not_shown_as_zero_share():
     assert "无法确定" in zh[0].title
 
 
-def test_cc4_partly_unpriced_name_uses_the_priced_part_only_as_a_floor():
+def test_no_thesis_partly_unpriced_name_uses_the_priced_part_only_as_a_floor():
     put = opt("NVDA", D(2027, 1, 15), OptionRight.PUT, 120)
     # 10% held directly: above the 5% line even without the option -> warning, with a note.
     ctx = ctx_for(
@@ -1078,7 +1077,7 @@ def test_cc4_partly_unpriced_name_uses_the_priced_part_only_as_a_floor():
     assert r.facts["known_share"] == pytest.approx(0.02)
 
 
-def test_cc2_reports_the_net_share_next_to_the_gross_share():
+def test_cluster_reports_the_net_share_next_to_the_gross_share():
     # AAA has a protective put: its gross (long side) share is larger than its
     # net exposure. The risk section's cluster weight uses net exposure, so the
     # housekeeping finding must show the net figure too.
@@ -1124,7 +1123,7 @@ def test_margin_missing_names_the_configured_source(source, lang, expected, abse
     assert "yourself" not in n.reason and "手动" not in n.reason
 
 
-def test_cx1_8k_items_take_the_events_own_severity():
+def test_pending_action_8k_items_take_the_events_own_severity():
     # The SEC source grades 8-K items (5.03 low, 1.01 medium, 3.01 high); the
     # housekeeping result must agree with the finding made from the same event:
     # high -> warning, critical -> critical, anything lower -> info.

@@ -227,8 +227,7 @@ MESSAGES: dict[str, Text] = {
     },
 }
 
-# Why a run's summary was written by code (``fallback_report``). Old names are
-# still accepted: "no_llm" = "no_backend", "daily_quiet" = "nothing_new".
+# Why a run's summary was written by code (``fallback_report``).
 FallbackReason = Literal["no_backend", "disabled", "nothing_new", "all_failed", "editor"]
 FALLBACK_REASONS: tuple[str, ...] = (
     "no_backend",
@@ -237,7 +236,6 @@ FALLBACK_REASONS: tuple[str, ...] = (
     "all_failed",
     "editor",
 )
-_REASON_ALIASES = {"no_llm": "no_backend", "daily_quiet": "nothing_new"}
 
 _KIND_ORDER = ["thesis", "event", "risk", "stress", "exposure", "hedge", "housekeeping"]
 
@@ -335,7 +333,7 @@ def fallback_report(
     facts: ReviewFacts,
     rule_findings: Sequence[Finding],
     lang: str,
-    reason: FallbackReason | str | None = "no_backend",
+    reason: FallbackReason | None = "no_backend",
     *,
     max_top: int = 5,
     generated_at: datetime | None = None,
@@ -348,10 +346,8 @@ def fallback_report(
     off for this run), ``"nothing_new"`` (a daily check with nothing new),
     ``"all_failed"`` (every agent failed), ``"editor"`` (the editor's text was
     replaced) or ``None`` (no sentence)."""
-    if reason is not None:
-        reason = _REASON_ALIASES.get(reason, reason)
-        if reason not in FALLBACK_REASONS:
-            raise ValueError(f"unknown fallback reason {reason!r}")
+    if reason is not None and reason not in FALLBACK_REASONS:
+        raise ValueError(f"unknown fallback reason {reason!r}")
     ordered = order_by_severity(
         [f for f in rule_findings if f.status is not FindingStatus.DROPPED_BY_CRITIC]
     )
@@ -824,8 +820,8 @@ async def _run_specialist(
 
 
 def _condition_checks(raw: Sequence[Any]) -> list[ConditionCheck]:
-    """The rule check's conditions; an entry that does not parse (facts from an
-    older version) is left out rather than failing the run."""
+    """The rule check's conditions; an entry that does not parse (facts stored
+    in another shape) is left out rather than failing the run."""
     out: list[ConditionCheck] = []
     for item in raw:
         try:

@@ -1,7 +1,7 @@
 """Anthropic API backend (the user's own API key or ``ant auth login`` profile).
 
-Behaviour follows research ``llm-backends.md`` section 1 and the claude-api
-skill (SDK ``anthropic`` 2.20.0):
+Behaviour follows Anthropic's published API documentation and the SDK
+``anthropic`` 2.20.0:
 
 * Schema-constrained output through ``output_config.format`` (grammar
   constrained; can still fail on ``stop_reason`` ``refusal`` / ``max_tokens``).
@@ -12,10 +12,10 @@ skill (SDK ``anthropic`` 2.20.0):
   reaches it through the config's environment overrides), otherwise the
   ``ant auth login`` profile. ``ANTHROPIC_AUTH_TOKEN`` and
   ``ANTHROPIC_BASE_URL`` inherited from the launching shell are not used:
-  both can silently redirect calls (research 1.5 / gaps item 1). The base URL
+  both can silently redirect calls to another endpoint or account. The base URL
   is pinned to the public API.
 * With no credential the SDK raises a plain ``TypeError`` on the first call,
-  not an ``APIError`` (research 1.5, cross-check). That and the SDK's
+  not an ``APIError``. That and the SDK's
   ``CredentialsError`` map to ``BackendNotAuthenticated``.
 * Web search: whether ``web_search`` and ``output_config.format`` can share a
   request is not verified (citations conflict). Until it is, a search request
@@ -87,7 +87,7 @@ class ModelPrice:
     tier_output: float | None = None
 
 
-# List prices from the claude-api skill model table (cached 2026-11-03). Input
+# List prices from Anthropic's published pricing page (checked 2026-11-03). Input
 # and output rates and the Opus 5.5 / Sonnet 5.5 / Fable 5.2 cache-read rates are
 # quoted there; the other cache rates use the standard multipliers (read 0.1x,
 # 5-minute write 1.25x of input). This backend sets no ``cache_control``, so

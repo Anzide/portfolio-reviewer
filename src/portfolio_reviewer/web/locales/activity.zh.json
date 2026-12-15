@@ -41,6 +41,7 @@
       "items": "条目 {items}",
       "more": "摘要",
       "open_link": "打开",
+      "attribution": "数据：{source}",
       "date_conflict": "各数据源的日期不一致",
       "market_show": "显示 {count} 条次要市场事件",
       "market_show_one": "显示 {count} 条次要市场事件",

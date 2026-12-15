@@ -16,8 +16,7 @@ Counting rules
   The same ongoing issue raised in ten daily runs is one call, not ten.
 * Small samples: below ``min_count`` decided findings a group reports its
   counts and ``enough = False``, and no hit rate, interval or Brier score.
-  The default of 20 follows the hedge research ("no track record until
-  N >= 20 scored claims").
+  The default of 20 means no track record is shown before 20 scored claims.
 * ``hit_rate`` = hits / decided, with a Wilson score interval at
   ``confidence_level`` (default 90%).
 * Brier score over decided findings that carry a ``confidence``:

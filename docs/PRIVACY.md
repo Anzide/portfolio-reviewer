@@ -6,8 +6,9 @@ directly from your machine to the services listed below.
 
 ## What is stored, and where
 
-Everything lives in the settings folder (`~/.portfolio-reviewer`, or `--home`
-/ `PFR_HOME`), created readable only by you.
+Everything lives in the settings folder (`~/.portfolio-reviewer`, or the
+folder given with `pfr --home PATH <command>` or `PFR_HOME`), created readable
+only by you.
 
 | Path | Contents |
 |---|---|
@@ -98,10 +99,14 @@ message.
 | `api.openfigi.com` | CUSIPs and ISINs of fund holdings | `portfolio-reviewer` |
 | `www.ssga.com`, `www.vaneck.com` | fund symbols | `portfolio-reviewer` |
 | `api.frankfurter.dev` | currency codes | `portfolio-reviewer` |
-| Yahoo Finance hosts (through `yfinance`), `feeds.finance.yahoo.com` | ticker symbols | `yfinance`'s own (market data); `portfolio-reviewer` (headline feed) |
+| Yahoo Finance hosts (through `yfinance`), `feeds.finance.yahoo.com` | ticker symbols | a Chrome browser's (market data: `yfinance` presents itself to Yahoo as Chrome); `portfolio-reviewer` (headline feed) |
 | `news.google.com` | company names of your holdings | `portfolio-reviewer` |
 | `api.tiingo.com`, `www.alphavantage.co`, `finnhub.io` | ticker symbols and your key for that service | `portfolio-reviewer` |
 | LLM vendors | prompts as described above | the vendor's client |
+
+Yahoo market data goes through the `yfinance` library, which presents itself
+to Yahoo as a Chrome browser (Chrome's TLS handshake and User-Agent), because
+Yahoo answers other clients with HTTP 429.
 
 The contact email address goes only to the SEC hosts and the BLS. Leave it
 empty and those sources are skipped.

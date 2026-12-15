@@ -1,6 +1,7 @@
 {
   "common": {
     "hint": "说明",
+    "not_advice": "基于你自己数据的分析，不构成投资、税务或法律建议。",
     "severity": {
       "critical": "严重",
       "warning": "警告",

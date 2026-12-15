@@ -19,9 +19,12 @@ scoring job). The rules:
   (no retired projections, nothing from a consent-gated source that is off);
 * a snapshot whose net liquidation is zero or negative gets a facts note and a
   report line saying why the sections built on weights are missing;
-* market data and event sources never stop a review: each failed request
-  (what, which provider, the provider's reason, secrets redacted) is named in
-  the stage message and the facts' data notes, and the stored data is used;
+* market data and event sources never stop a review: failed market-data
+  requests (what, which provider, the provider's reason, secrets redacted)
+  are named in the stage message and the facts' data notes, one line per kind
+  of failure, and the stored data is used; requests no provider could take
+  because Yahoo Finance's terms are not acknowledged are summed up in one
+  line that names the fix (in full once per run);
 * event sources are asked for a wider window than the review shows, so the
   next earnings and ex-dividend dates of every holding are known
   (``ReviewFacts.events.next_dates``);
@@ -80,6 +83,7 @@ from zoneinfo import ZoneInfo
 from .agents.factsheet import facts_data
 from .agents.pipeline import (
     THESIS_AGENT,
+    FallbackReason,
     PipelineResult,
     fallback_report,
     order_by_severity,
@@ -102,7 +106,8 @@ from .findings.models import (
 from .findings.scoring import score_due
 from .i18n import Text, agent_label, tr
 from .jobs import JobKind, Progress, StageStatus
-from .marketdata.service import MarketData, last_settled_session
+from .marketdata.base import Flag
+from .marketdata.service import FailureSummary, MarketData, last_settled_session
 from .net import Http, redact
 from .review.facts import (
     NEXT_DATE_TYPES,
@@ -129,8 +134,8 @@ AUTOMATIC_THESIS_CHECKERS: frozenset[str] = frozenset({RULES_AGENT, THESIS_AGENT
 _UNSET: Any = object()
 # Run.stats key naming the process that owns a run while it is in progress.
 OWNER_PID = "owner_pid"
-# A run in progress with no owner recorded (written by an older version) or
-# whose owner cannot be checked counts as interrupted after this long.
+# A run in progress with no owner recorded or whose owner cannot be checked
+# counts as interrupted after this long.
 UNOWNED_RUN_TIMEOUT = timedelta(hours=1)
 # No run takes this long: one still "running" after it is stuck whatever its
 # owner (a process id can be reused by an unrelated process).
@@ -139,6 +144,8 @@ MAX_RUN_AGE = timedelta(hours=12)
 FAILED_RUN_RETRY = timedelta(hours=1)
 # The setup to-do list warns this many days before the Flex token expires.
 TOKEN_WARNING_DAYS = 30
+# Notice shown once per run with its fix: requests waited for Yahoo's terms.
+YAHOO_TERMS_NOTICE = "yahoo_terms"
 
 MESSAGES: dict[str, Text] = {
     # setup steps
@@ -229,18 +236,25 @@ MESSAGES: dict[str, Text] = {
         "en": "{n} symbols, {funds} fund holdings lists",
         "zh": "{n} 个标的，{funds} 份基金持仓明细",
     },
-    "classification.failures": {
-        "en": "{n} symbols, {funds} fund holdings lists; {failed} requests failed: {details}",
-        "zh": "{n} 个标的，{funds} 份基金持仓明细；{failed} 个请求失败：{details}",
-    },
     "prices.running": {"en": "Loading prices and option chains", "zh": "正在加载价格和期权链"},
     "prices.ok": {
         "en": "{n} price series, {chains} option chains",
         "zh": "{n} 个价格序列，{chains} 个期权链",
     },
-    "prices.failures": {
-        "en": "{n} price series, {chains} option chains; {failed} requests failed: {details}",
-        "zh": "{n} 个价格序列，{chains} 个期权链；{failed} 个请求失败：{details}",
+    "failures.requests": {
+        "en": "{n} requests failed: {details}",
+        "zh": "{n} 个请求失败：{details}",
+    },
+    "failures.requests_one": {"en": "1 request failed: {details}", "zh": "1 个请求失败：{details}"},
+    "failures.yahoo_terms": {
+        "en": "Yahoo Finance is off until you acknowledge its terms: run "
+        "`pfr init --accept-yahoo-terms` or use the setup page",
+        "zh": "Yahoo Finance 未启用：请运行 `pfr init --accept-yahoo-terms`，"
+        "或在设置页面确认其使用条款",
+    },
+    "failures.yahoo_off": {
+        "en": "Yahoo Finance is off (terms not acknowledged)",
+        "zh": "Yahoo Finance 未启用（尚未确认使用条款）",
     },
     "failures.more": {
         "en": "and {n} more (listed in the data notes)",
@@ -320,24 +334,6 @@ MESSAGES: dict[str, Text] = {
         "zh": "agent 运行失败（{kind}），报告由代码根据规则检查生成。",
     },
     "agents.errors": {"en": "{role} agent: {error}", "zh": "{role} agent：{error}"},
-    # Report sentences for a code-written report; used only while the
-    # pipeline's fallback_report does not know the reason yet.
-    "reason.disabled": {
-        "en": "Model use was turned off for this run, so this summary was written by code from "
-        "the rule checks.",
-        "zh": "本次复盘关闭了模型，这份摘要由代码根据规则检查结果生成。",
-    },
-    "reason.no_backend": {
-        "en": "No LLM backend was usable, so this summary was written by code from the rule "
-        "checks.",
-        "zh": "没有可用的模型后端，这份摘要由代码根据规则检查结果生成。",
-    },
-    "reason.nothing_new": {
-        "en": "No new events at medium severity or above and no triggered thesis conditions "
-        "since the last review, so no agent was run.",
-        "zh": "自上次复盘以来没有中等及以上级别的新事件，也没有触发的投资逻辑条件，"
-        "因此没有运行 agent。",
-    },
     "save.running": {"en": "Saving the review", "zh": "正在保存复盘结果"},
     "save.ok": {"en": "Saved", "zh": "已保存"},
     "scoring.running": {"en": "Scoring the alerts that are due", "zh": "正在为到期提醒评分"},
@@ -580,7 +576,7 @@ class Engine:
         return tr(MESSAGES[key], self.lang, **params)
 
     def _count_t(self, key: str, n: int, /, **params: object) -> str:
-        """``key`` for a count of alerts: the ``_one`` form for exactly one."""
+        """``key`` for a count: the ``_one`` form for exactly one."""
         if n == 1 and f"{key}_one" in MESSAGES:
             return self.t(f"{key}_one", **params)
         return self.t(key, n=n, **params)
@@ -978,6 +974,7 @@ class Engine:
             # engine), so only failures recorded from here on belong to it.
             run_failures_from = len(self.market.fetch_failures())
             inputs = MarketInputs()
+            notices: set[str] = set()
             stage = "classification"
             stage_from = len(self.market.fetch_failures())
             self._soft_stage(
@@ -985,7 +982,7 @@ class Engine:
                 progress,
                 stage_errors,
                 lambda: load_classification(snapshot, self.market, inputs),
-                lambda: self._classification_text(inputs, stage_from),
+                lambda: self._classification_text(inputs, stage_from, notices),
             )
             stage = "prices"
             stage_from = len(self.market.fetch_failures())
@@ -1002,7 +999,7 @@ class Engine:
                     self.facts_params,
                     self.store.theses(active_only=True),
                 ),
-                lambda: self._prices_text(inputs, stage_from),
+                lambda: self._prices_text(inputs, stage_from, notices),
             )
 
             # -- events
@@ -1166,13 +1163,22 @@ class Engine:
 
     # -- failed requests --------------------------------------------------------
 
-    def _failures_since(self, start: int) -> list[str]:
-        """User-facing text of the market-data failures recorded since index
-        ``start`` (what, which provider, the provider's reason), redacted of
-        secrets, without repeats."""
+    def _failures_since(self, start: int) -> FailureSummary:
+        """The market-data failures recorded since index ``start``, as the
+        user reads them (``MarketData.summarize_failures``)."""
+        return self.market.summarize_failures(self.market.fetch_failures()[start:])
+
+    def _failure_lines(self, summary: FailureSummary) -> list[str]:
+        """One line per kind of failure (what, which provider, the provider's
+        reason), redacted of secrets."""
         secrets = self._secrets()
-        texts = [redact(f.message, secrets) for f in self.market.fetch_failures()[start:]]
-        return list(dict.fromkeys(texts))
+        return [redact(line, secrets) for line in summary.lines]
+
+    def _failure_notes(self, summary: FailureSummary) -> list[str]:
+        """The facts' notes on failed requests: the Yahoo terms line with its
+        fix when requests waited for it, then one line per kind of failure."""
+        terms = [self.t("failures.yahoo_terms")] if summary.yahoo_terms else []
+        return [*terms, *self._failure_lines(summary)]
 
     def _failure_details(self, failures: list[str], limit: int = 5) -> str:
         shown = failures[:limit]
@@ -1180,39 +1186,39 @@ class Engine:
             shown.append(self.t("failures.more", n=len(failures) - limit))
         return self.t("list_sep").join(shown)
 
-    @staticmethod
-    def _mostly_failed(loaded: int, failed: int) -> bool:
-        """A loading stage failed when it got nothing, or fewer items than
-        failed requests."""
-        return failed > 0 and (loaded == 0 or failed > loaded)
+    def _loading_text(
+        self, counts: str, loaded: int, summary: FailureSummary, notices: set[str]
+    ) -> tuple[str, bool]:
+        """A loading stage's message (``counts``, then its failures) and
+        whether most of its requests failed: it got nothing, or fewer items
+        than failed requests. The Yahoo terms line carries the fix only in the
+        first stage of a run that needs it (``notices`` remembers)."""
+        parts = [counts]
+        if summary.yahoo_terms:
+            shown = YAHOO_TERMS_NOTICE in notices
+            parts.append(self.t("failures.yahoo_off" if shown else "failures.yahoo_terms"))
+            notices.add(YAHOO_TERMS_NOTICE)
+        if summary.lines:
+            details = self._failure_details(self._failure_lines(summary))
+            failed = summary.count - summary.yahoo_terms
+            parts.append(self._count_t("failures.requests", failed, details=details))
+        mostly_failed = summary.count > 0 and (loaded == 0 or summary.count > loaded)
+        return self.t("list_sep").join(parts), mostly_failed
 
-    def _classification_text(self, inputs: MarketInputs, start: int) -> tuple[str, bool]:
-        n, funds = len(inputs.info), len(inputs.holdings)
-        failures = self._failures_since(start)
-        if failures:
-            text = self.t(
-                "classification.failures",
-                n=n,
-                funds=funds,
-                failed=len(failures),
-                details=self._failure_details(failures),
-            )
-            return text, self._mostly_failed(n + funds, len(failures))
-        return self.t("classification.ok", n=n, funds=funds), False
+    def _classification_text(
+        self, inputs: MarketInputs, start: int, notices: set[str]
+    ) -> tuple[str, bool]:
+        # A symbol nobody could classify still has a record, flagged MISSING.
+        n = sum(1 for info in inputs.info.values() if Flag.MISSING not in info.provenance.flags)
+        funds = len(inputs.holdings)
+        counts = self.t("classification.ok", n=n, funds=funds)
+        return self._loading_text(counts, n + funds, self._failures_since(start), notices)
 
-    def _prices_text(self, inputs: MarketInputs, start: int) -> tuple[str, bool]:
+    def _prices_text(self, inputs: MarketInputs, start: int, notices: set[str]) -> tuple[str, bool]:
         n = sum(1 for s in inputs.series.values() if not s.frame.empty)
-        failures = self._failures_since(start)
-        if failures:
-            text = self.t(
-                "prices.failures",
-                n=n,
-                chains=len(inputs.chains),
-                failed=len(failures),
-                details=self._failure_details(failures),
-            )
-            return text, self._mostly_failed(n + len(inputs.chains), len(failures))
-        return self.t("prices.ok", n=n, chains=len(inputs.chains)), False
+        chains = len(inputs.chains)
+        counts = self.t("prices.ok", n=n, chains=chains)
+        return self._loading_text(counts, n + chains, self._failures_since(start), notices)
 
     # -- events -----------------------------------------------------------------
 
@@ -1292,7 +1298,7 @@ class Engine:
         account = snapshot.account_id
         held = held_market_symbols(snapshot)
         theses = store.theses(active_only=True)
-        # "Last reviewed" for the stale-thesis check (CC-5) means a review by
+        # "Last reviewed" for the stale-thesis check means a review by
         # the user. Every run stores a rules check (and, with a model, a thesis
         # agent check); counting those would reset the age on every run and the
         # check could never fire. Without a user review the thesis's own
@@ -1327,7 +1333,7 @@ class Engine:
             outcomes_history=store.outcomes(),
             prior_hedging=(prior_facts or {}).get("hedging"),
             known_accounts=store.account_ids(),
-            market_notes=self._failures_since(failures_from),
+            market_notes=self._failure_notes(self._failures_since(failures_from)),
             events_next=self._next_dates(held, today),
         )
 
@@ -1343,26 +1349,17 @@ class Engine:
         return self.llm if usable else None
 
     def _code_report(
-        self, facts: ReviewFacts, rules: list[Finding], reason: str, created_at: datetime
+        self, facts: ReviewFacts, rules: list[Finding], reason: FallbackReason, created_at: datetime
     ) -> ReviewReport:
-        """The pipeline's code-written report with ``reason``. While the
-        installed pipeline does not know one of the engine's reasons, its
-        report is written without a reason and the engine adds the sentence."""
-        kwargs: dict[str, Any] = {
-            "max_top": self.config.review.max_findings_in_summary,
-            "generated_at": created_at,
-        }
-        try:
-            return fallback_report(facts, rules, facts.language, reason=reason, **kwargs)
-        except (KeyError, ValueError) as exc:
-            log.warning(
-                "fallback_report does not accept reason %r (%s); the engine adds the sentence",
-                reason,
-                type(exc).__name__,
-            )
-        report = fallback_report(facts, rules, facts.language, reason=None, **kwargs)
-        note = self.t(f"reason.{reason}")
-        return report.model_copy(update={"summary": f"{report.summary}\n\n{note}".strip()})
+        """The pipeline's code-written report, with the sentence for ``reason``."""
+        return fallback_report(
+            facts,
+            rules,
+            facts.language,
+            reason=reason,
+            max_top=self.config.review.max_findings_in_summary,
+            generated_at=created_at,
+        )
 
     def _agents(
         self,
@@ -1380,7 +1377,7 @@ class Engine:
         # Why no model runs, when none does: the user turned models off, a
         # daily run has nothing new since the last review, or no backend is
         # usable. The report says which.
-        reason: str | None = None
+        reason: FallbackReason | None = None
         llm: Any = None
         if not use_llm:
             reason = "disabled"

@@ -179,7 +179,7 @@ def test_volatility_multipliers():
     assert replay_vol_multiplier(calm) == 0.5  # floor
 
 
-def test_reprice_option_research_case_f():
+def test_reprice_option():
     # Short put, S = K = 100, T = 0.25, r = 5%, vol 30% -> 45%, spot -20%:
     # -$1,528.83 per contract; delta-only -$874.19 (delta -0.437097).
     rep = reprice_option(P, 100, 100, 0.25, 0.30, 0.05, 0.0, -0.20, 1.5)
@@ -273,7 +273,7 @@ def test_scenario_definitions_validate():
 # Hypothetical scenarios
 
 
-def test_isolated_and_consistent_research_case_e():
+def test_isolated_and_consistent():
     fm = _report(_model("ABC", {"SPY": 1.2, "IEF": 0.5}))
     rep = run_scenarios(
         [_stock("ABC", 10_000.0), _stock("CASH", 5_000.0, asset_class=AssetClass.CASH)],
@@ -531,7 +531,7 @@ S0, S1 = COVID.start, COVID.end
 
 
 def _covid_prices(**extra) -> pd.DataFrame:
-    # SPY -33.7% and IEF +6.4% over the window (research table 4.2, rounded).
+    # SPY -33.7% and IEF +6.4% over the window (rounded).
     series = {
         "SPY": [(D0, 99.0), (S0, 100.0), (S1, 66.3), (D1, 70.0)],
         "IEF": [(D0, 100.0), (S0, 100.0), (S1, 106.4), (D1, 106.0)],
@@ -540,7 +540,7 @@ def _covid_prices(**extra) -> pd.DataFrame:
     return _prices(series, D0, D1)
 
 
-def test_replay_mixes_observed_and_modelled_research_case_g():
+def test_replay_mixes_observed_and_modelled():
     fm = _report(
         _model("NEWCO", {"SPY": 1.2, "IEF": 0.5}, resid_daily=0.01),
         _model("SPY", {"SPY": 1.0}, method="is_factor"),
@@ -701,7 +701,7 @@ def test_non_finite_position_values_are_reported_not_propagated():
 
 
 # ---------------------------------------------------------------------------
-# Review fixes
+# Replays without data, and non-finite inputs
 
 
 def test_replay_without_market_prices_is_not_evaluated():

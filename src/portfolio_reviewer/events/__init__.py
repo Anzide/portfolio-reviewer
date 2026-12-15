@@ -1,8 +1,8 @@
 """Event sources and the event service.
 
-``default_sources`` builds every source in the research's default order
-(events-sources.md 7.1): SEC EDGAR, earnings (Yahoo, then the keyed Alpha
-Vantage / Finnhub upgrades, then the SEC cadence fallback), distributions,
+``default_sources`` builds every source in the default order (the order of
+docs/DATA_SOURCES.md, "Event sources"): SEC EDGAR, earnings (Yahoo, then the
+keyed Alpha Vantage / Finnhub upgrades, then the SEC cadence fallback), distributions,
 the official macro calendar, stress signals, headlines. ``source_status``
 describes each one for the settings page.
 
@@ -67,11 +67,11 @@ _OFFICIAL: Text = {
 }
 _YAHOO: Text = {
     "en": (
-        "Unofficial Yahoo Finance data. Yahoo's terms restrict automated access, so it "
-        "runs only after you accept that once; for personal use only."
+        "Unofficial Yahoo Finance data. Yahoo's terms forbid automated collection without "
+        "permission, so it runs only after you accept that once; for personal use only."
     ),
     "zh": (
-        "非官方的 Yahoo Finance 数据。Yahoo 的条款限制自动访问，"
+        "非官方的 Yahoo Finance 数据。Yahoo 的条款禁止未经许可的自动采集，"
         "需要你确认一次后才会运行，仅限个人使用。"
     ),
 }
@@ -228,10 +228,13 @@ SOURCE_CATALOGUE: tuple[SourceInfo, ...] = (
         {"en": "Headlines (Yahoo Finance RSS)", "zh": "新闻标题（Yahoo Finance RSS）"},
         {
             "en": (
-                "Yahoo's terms restrict automated access, so it runs only after you accept "
-                "that once. Headlines and links only."
+                "Yahoo's terms and robots.txt do not permit automated reading of this "
+                "feed, so it runs only after you accept that once. Headlines and links only."
             ),
-            "zh": "Yahoo 的条款限制自动访问，需要你确认一次后才会运行。只保存标题和链接。",
+            "zh": (
+                "Yahoo 的条款和 robots.txt 不允许自动读取该订阅源，"
+                "需要你确认一次后才会运行。只保存标题和链接。"
+            ),
         },
         requires_consent=True,
         consent_setting=NEWS_FEEDS_CONSENT,
@@ -328,7 +331,7 @@ class SourceStatus(Model):
 
 
 def default_sources(config: Config, http: Http, store: Store | None = None) -> list[EventSource]:
-    """Every source for this config, in the research's default order. Keyless and
+    """Every source for this config, in the default order. Keyless and
     consent-gated sources are always included (the service skips the latter
     until the user consents); Alpha Vantage and Finnhub earnings only when their
     key is set; Finnhub news always, so the settings page can say it needs a key.

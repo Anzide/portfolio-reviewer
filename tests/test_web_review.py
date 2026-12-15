@@ -930,3 +930,100 @@ def test_setup_checks_the_trades_file_before_storing_it(home, engine, client):
     )  # fmt: skip
     assert response.status_code == 303
     assert (home / "imports" / "trades.csv").read_bytes() == good_trades
+
+
+# -- notices and citations --------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("lang", "notice"),
+    [
+        ("en", "Analysis of your own data. Not investment, tax or legal advice."),
+        ("zh", "基于你自己数据的分析，不构成投资、税务或法律建议。"),
+    ],
+)
+def test_every_page_ends_with_the_not_advice_line_above_the_foot_bar(
+    home, engine, client, lang, notice
+):
+    seed_full(engine.store)
+    set_language(engine, lang)
+    for path in [*html_pages(client.app), "/no-such-page"]:
+        html = client.get(path).text
+        main = html.split('<main id="main"')[1].split("</main>")[0]
+        # Inside <main>, whose bottom padding keeps it clear of the fixed bar.
+        assert f'<p class="page-note">{notice}</p>' in main, path
+        assert notice not in html.split('class="app-bar"')[1], path
+    css = (STATIC / "app.css").read_text("utf-8")
+    page_rule = css.split(".page {")[1].split("}")[0]
+    assert "padding: 1.6rem clamp(16px, 3vw, 32px) calc(110px" in page_rule
+    assert ".page-note {" in css
+
+
+def _fx_note() -> dict:
+    return {
+        "code": "fx_converted",
+        "symbols": ["ASML"],
+        "weight": 0.1,
+        "message": "ASML is priced in EUR; its returns were converted to USD.",
+    }
+
+
+def test_risk_page_cites_the_fx_source_only_when_returns_were_converted(home, engine, client):
+    seed_full(engine.store)
+    assert "ECB reference rates" not in client.get("/risk").text
+    risk = pf.risk_report()
+    risk["notes"].append(_fx_note())
+    pf.add_run(engine.store, "run2", facts=pf.full_facts("run2", risk=risk))
+    html = client.get("/risk").text
+    line = "FX: ECB reference rates via Frankfurter; Yahoo Finance where missing"
+    assert f'<p class="muted small">{line}</p>' in html
+    set_language(engine, "zh")
+    assert "汇率：ECB 参考汇率，经 Frankfurter 获取" in client.get("/risk").text
+
+
+def test_risk_page_cites_the_fx_source_for_factor_conversion_too(home, engine, client):
+    seed_full(engine.store)
+    factors = pf.factor_report()
+    factors["notes"].append(_fx_note())
+    pf.add_run(engine.store, "run2", facts=pf.full_facts("run2", factors=factors))
+    assert "FX: ECB reference rates via Frankfurter" in client.get("/risk").text
+
+
+def test_stress_signal_rows_show_the_stored_attribution(home, engine, client):
+    seed_full(engine.store)
+    owner = "Moody's, via FRED (internal use only, not for redistribution)"
+    engine.store.upsert_events(
+        [
+            act.event(
+                "stress:BAA10Y:1",
+                type=EventType.STRESS_SIGNAL,
+                date=act.TODAY - timedelta(days=1),
+                severity=EventSeverity.MEDIUM,
+                title="Baa spread elevated",
+                payload={"attribution": owner},
+            ),
+            act.event(
+                "stress:T10Y2Y:1",
+                type=EventType.STRESS_SIGNAL,
+                date=act.TODAY - timedelta(days=1),
+                severity=EventSeverity.MEDIUM,
+                title="Curve inverted",
+            ),
+            act.event(
+                "news:1",
+                type=EventType.NEWS,
+                symbol="GOOG",
+                date=act.TODAY - timedelta(days=1),
+                title="Some headline",
+                payload={"attribution": "Not shown"},
+            ),
+        ]
+    )
+    html = client.get("/events").text
+    row = html.split("Baa spread elevated")[1].split("</tr>")[0]
+    assert '<div class="muted">Data: Moody&#39;s, via FRED (internal use only' in row
+    assert "Curve inverted" in html and "Some headline" in html
+    # A stress row without a stored attribution and other event types show none.
+    assert html.count("Data: ") == 1 and "Not shown" not in html
+    set_language(engine, "zh")
+    assert "数据：Moody&#39;s, via FRED" in client.get("/events").text

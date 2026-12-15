@@ -1158,11 +1158,12 @@ def test_live_ibkr_filings_and_cadence():
         for e in EarningsSecCadenceSource(client).fetch(q)
         if e.date_status is DateStatus.ESTIMATED
     ]
-    # Research 1.6: the naive estimate for IBKR's Q4 2026 release is 2027-01-19.
+    # The cadence estimate for IBKR's Q4 2026 release (last year's Q4 release date
+    # plus 52 weeks) is 2027-01-19.
     assert estimates[0].date == date(2027, 1, 19)
 
 
-# -- review fixes ------------------------------------------------------------------------------
+# -- holders, ticker map outages, series feeds, amendments, Form 4 -----------------------------
 
 
 def holder_13g_xml(issuer_cik: str, issuer: str, holder: str, pct: float) -> str:

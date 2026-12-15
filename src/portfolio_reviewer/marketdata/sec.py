@@ -12,10 +12,10 @@ Identity and classification
     classes (SOXX, SGOV) to a trust CIK and a series. Operating companies get
     a sector from their SIC code (1987 codes, coarse: ``taxonomy="sic"``);
     funds get an asset class from their latest N-PORT (share of
-    ``assetCat`` / ``issuerCat``, research section 4). SEC data cannot tell an
+    ``assetCat`` / ``issuerCat``). SEC data cannot tell an
     ETF from a mutual fund, so ``quote_type`` stays ``None`` for funds.
 
-N-PORT selection (research section 3.4 and the cross-check corrections)
+N-PORT selection
     * The holdings date is ``repPdDate``; ``repPdEnd`` is the fiscal-year end
       (SGOV: ``repPdEnd`` 2027-02-28, ``repPdDate`` 2026-08-31).
     * Only the last month of each *fiscal* quarter is public, about 60 days

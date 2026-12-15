@@ -212,7 +212,7 @@
         "withdraw": "停止使用 Yahoo Finance",
         "sent": "只有证券代码，不含数量、金额或账户信息",
         "get": "日线价格历史、证券分类、期权链、基金持仓、分红和财报日期",
-        "terms": "Yahoo 没有官方 API，其条款限制自动访问"
+        "terms": "没有官方 API；Yahoo 的条款禁止未经许可的自动采集，yfinance 会以 Chrome 浏览器的身份访问 Yahoo；风险由你自行承担，仅限个人使用"
       },
       "contact": {
         "title": "联系邮箱",
@@ -266,7 +266,7 @@
         "withdraw": "停止读取新闻标题",
         "get": "来自 Google News 和 Yahoo Finance 的持仓相关近期新闻标题",
         "sent": "公司名称或证券代码",
-        "terms": "两家网站都限制自动访问"
+        "terms": "Google News 和 Yahoo 的条款和 robots.txt 都不允许自动读取这些订阅源；风险由你自行承担，仅限个人使用"
       },
       "account": {
         "title": "账户类型",
@@ -304,6 +304,7 @@
       "has_errors": "未保存。请修正标出的字段。",
       "judgment": "主观判断",
       "judgment_hint": "这是凭判断设定的阈值，并非行业标准。",
+      "config_only": "在 config.toml 中修改",
       "broker_setup_link": "券商设置向导",
       "llm_status": "模型后端状态",
       "agents": "按 agent 单独设置",
@@ -406,8 +407,10 @@
         "range": "请输入 {low} 到 {high} 之间的值。",
         "time": "请按 HH:MM 格式输入时间，例如 07:30。",
         "email": "请输入邮箱地址，例如 name@example.com。",
+        "email_placeholder": "请填写真实邮箱：它会发给 sec.gov 和 bls.gov。",
         "currency": "请输入三个字母的币种代码，例如 USD。",
         "symbol": "请输入证券代码，例如 SPY。",
+        "model": "请输入模型名称：不能含空格，也不能以「-」开头。",
         "chain_empty": "请至少列出一个模型后端。",
         "chain_unknown": "未知的模型后端：{names}。可用：{known}。",
         "chain_duplicate": "每个模型后端只能列出一次。",
@@ -446,7 +449,7 @@
         },
         "marketdata": {
           "yahoo_consent": "使用 Yahoo Finance",
-          "yahoo_consent_help": "只发送证券代码。Yahoo 没有官方 API，并限制自动访问。",
+          "yahoo_consent_help": "只发送证券代码。Yahoo 的条款禁止未经许可的自动采集；yfinance 会以 Chrome 浏览器的身份访问。风险由你自行承担，仅限个人使用。",
           "history_years": "下载的价格历史",
           "asset_class_overrides": "资产类别更正",
           "api_keys": {
@@ -515,7 +518,7 @@
         },
         "events": {
           "news_feeds_consent": "使用 Google News 和 Yahoo 新闻标题订阅源",
-          "news_feeds_consent_help": "两家网站都限制自动访问。与 Yahoo Finance 价格开关相互独立。"
+          "news_feeds_consent_help": "Google News 和 Yahoo 的条款和 robots.txt 都不允许自动读取这些订阅源。风险由你自行承担，仅限个人使用。与 Yahoo Finance 价格开关相互独立。"
         },
         "account": {
           "capability": "现金账户或保证金账户",

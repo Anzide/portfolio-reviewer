@@ -90,8 +90,8 @@ def exec_ok(*events: dict[str, Any], rc: int = 0, stderr: str = "") -> CLIResult
     return CLIResult(returncode=rc, stdout=jsonl(*events), stderr=stderr, duration_s=0.1)
 
 
-# Shapes of live ``codex exec --json`` runs (research 3.2 and two checks on
-# 2026-12-12); ids and numbers made up.
+# Shapes of live ``codex exec --json`` runs (checked 2026-12-12); ids and
+# numbers made up.
 THREAD = {"type": "thread.started", "thread_id": "00000000-aaaa-7bbb-8ccc-000000000001"}
 TURN = {"type": "turn.started"}
 

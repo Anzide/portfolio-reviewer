@@ -6,8 +6,8 @@ skipped by ``MarketData`` until the user has entered a key
 registered with ``net.Http`` as secrets and sent in a header where the
 provider allows it, so they stay out of URLs and logs.
 
-What the free tiers really include (research ``market-data.md`` section 3.8,
-with the cross-check corrections):
+What the free tiers include (summarised for users in docs/DATA_SOURCES.md,
+"Market data"):
 
 * **Tiingo** (prices, dividends, splits). 50 requests/hour, 1,000/day, 500
   unique symbols/month, personal use. ``close`` is the *raw* price, unlike
@@ -551,7 +551,7 @@ class AlphaVantageHoldingsProvider(_KeyedBase):
 
     name = "alphavantage"
     label = "Alpha Vantage"
-    # First for holdings when the user has a key (research section 1).
+    # First for holdings when the user has a key.
     capability_rank: Mapping[str, int] = {"holdings": 10}
     # 25 requests a day: one refresh per fund per week is plenty.
     cache_ttl: Mapping[str, timedelta] = {"holdings": timedelta(days=7)}
@@ -656,7 +656,7 @@ class FinnhubProfileProvider(_KeyedBase):
 
     name = "finnhub"
     label = "Finnhub"
-    # After Yahoo (50), before SEC SIC codes (80): research section 1.
+    # After Yahoo (50), before SEC SIC codes (80).
     capability_rank: Mapping[str, int] = {"classification": 60}
 
     def __init__(

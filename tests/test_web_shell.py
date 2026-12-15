@@ -9,6 +9,7 @@ import stat
 import threading
 import tomllib
 from datetime import UTC, date, datetime
+from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
@@ -16,6 +17,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 from fastapi.testclient import TestClient
 
+from portfolio_reviewer.agents.validate import fetched_document_urls
 from portfolio_reviewer.config import Config
 from portfolio_reviewer.findings.models import (
     Comparator,
@@ -34,7 +36,7 @@ from portfolio_reviewer.review.models import (
     PositionRow,
     ReviewFacts,
 )
-from portfolio_reviewer.store.db import RunKind, RunStatus, Store
+from portfolio_reviewer.store.db import Run, RunKind, RunStatus, Store
 from portfolio_reviewer.web import create_app
 from portfolio_reviewer.web import render as R
 from portfolio_reviewer.web.catalog import Catalog, CatalogError
@@ -137,6 +139,14 @@ def client(home, engine):
     return TestClient(app, base_url=BASE)
 
 
+@pytest.fixture
+def accept_placeholder_email(monkeypatch):
+    """Tests may only hold example.com addresses, which the forms refuse."""
+    from portfolio_reviewer.web.routes import shell
+
+    monkeypatch.setattr(shell, "is_placeholder_email", lambda address: False)
+
+
 def csrf_of(client: TestClient, path: str = "/setup") -> str:
     html = client.get(path).text
     match = re.search(r'name="csrf_token" value="([0-9a-f]{64})"', html)
@@ -221,6 +231,34 @@ def test_markdown_disables_raw_html_and_marks_links():
     assert 'href="javascript' not in html
     assert "<img" not in html
     assert str(R.markdown(None)) == ""
+
+
+def test_evidence_url_needs_a_document_the_app_fetched():
+    fetched_url = 'https://www.sec.gov/a?q="x"'
+    facts = sample_facts()
+    facts["events"]["upcoming"] = [{"id": "e1", "url": "https://www.bls.gov/cpi"}]
+    facts["events"]["recent"] = [
+        {"id": "e2", "url": fetched_url, "payload": {"exhibit": {"url": "https://www.sec.gov/ex"}}}
+    ]
+    fetched = fetched_document_urls(facts)
+    # Event and exhibit URLs, also as written in the prompt.
+    assert {"https://www.bls.gov/cpi", "https://www.sec.gov/ex", fetched_url,
+            "https://www.sec.gov/a?q=%22x%22"} == fetched  # fmt: skip
+
+    def doc(ref, resolved=True, kind=EvidenceKind.DOCUMENT):
+        return Evidence(kind=kind, ref=ref, label="x", resolved=resolved)
+
+    assert R.evidence_url(doc(" https://www.sec.gov/ex "), fetched) == "https://www.sec.gov/ex"
+    assert R.evidence_url(doc("https://www.bls.gov/cpi", resolved=None), fetched)  # rule checks
+    assert R.evidence_url(doc("https://www.sec.gov/ex", resolved=False), fetched) is None
+    assert R.evidence_url(doc("https://news.example.com/a"), fetched) is None  # found on the web
+    assert R.evidence_url(doc("https://www.sec.gov/ex", kind=EvidenceKind.FACT), fetched) is None
+    findings = [
+        make_finding(evidence=[doc("https://www.sec.gov/ex"), doc("https://news.example.com/a")]),
+        make_finding(id="f2", run_id="r2", evidence=[doc("https://www.bls.gov/cpi")]),
+    ]
+    by_run = {"r1": fetched, "r2": frozenset()}
+    assert R.evidence_links(findings, by_run.__getitem__) == {"https://www.sec.gov/ex"}
 
 
 def test_number_formatting_both_languages():
@@ -350,6 +388,39 @@ def test_post_from_another_origin_is_refused_even_with_token(client, home):
         follow_redirects=False,
     )
     assert ok.status_code == 303
+
+
+def test_any_request_started_by_another_site_is_refused_before_any_work(
+    client, engine, monkeypatch
+):
+    calls: list[str] = []
+    status = engine.status
+    monkeypatch.setattr(engine, "status", lambda: calls.append("status") or status())
+    for site in ("cross-site", "same-site", "Cross-Site"):
+        headers = {"sec-fetch-site": site, "sec-fetch-dest": "image"}
+        for method, path in (
+            ("GET", "/setup"), ("GET", "/settings"), ("GET", "/jobs"), ("HEAD", "/setup"),
+            ("GET", "/status/state.json"), ("GET", "/static/app.css"),
+        ):  # fmt: skip
+            response = client.request(method, path, headers=headers)
+            assert response.status_code == 403, (site, method, path)
+    refused = client.get("/setup", headers={"sec-fetch-site": "cross-site"})
+    assert "Request from another site" in refused.text
+    assert refused.headers["x-frame-options"] == "DENY"
+    assert calls == []  # no page handler ran, so no status check started
+    # Another site's link reaches the server without the session cookie
+    # (SameSite=Strict); the refusal must not hand out a new one, which would
+    # replace the session of the pages the user has open.
+    fresh = TestClient(client.app, base_url=BASE)
+    for headers in ({"sec-fetch-site": "cross-site"}, {"sec-fetch-site": "same-site"}):
+        assert "set-cookie" not in fresh.get("/settings", headers=headers).headers
+    wrong_host = TestClient(client.app, base_url="http://evil.example").get("/settings")
+    assert wrong_host.status_code == 400 and "set-cookie" not in wrong_host.headers
+    # The app's own requests, an address typed in the address bar, and clients
+    # that send no fetch metadata.
+    for headers in ({"sec-fetch-site": "same-origin"}, {"sec-fetch-site": "none"}, {}):
+        assert client.get("/settings", headers=headers).status_code == 200, headers
+        assert client.get("/static/app.css", headers=headers).status_code == 200, headers
 
 
 def test_csrf_header_and_token_binding():
@@ -567,7 +638,7 @@ def test_setup_page_lists_steps_and_backends(home):
     assert "Choose a broker." in html and "Add the SEC contact address." in html
     assert "Turn on the Flex Web Service and get a token" in html  # FLEX_SETUP_STEPS
     assert ">CSV files <" in html and ">Flex XML file <" in html  # the broker rows
-    assert "Yahoo has no official API" in html
+    assert "no official API; Yahoo&#39;s terms forbid automated collection" in html
     assert ">1 ready<" in html  # the backends' state beside the heading
     assert "sec.gov" in html
     assert "2.1.0" in html and "ready" in html
@@ -594,10 +665,13 @@ def test_setup_consents_state_what_is_sent_and_what_is_lost(home):
     yahoo = _setup_step(html, "yahoo")
     assert "ticker symbols only; never quantities, amounts or account details" in yahoo
     assert "no risk, factor, scenario or hedge numbers" in yahoo
-    assert "terms restrict automated access" in yahoo and 'value="yes"' in yahoo
+    assert "terms forbid automated collection without permission" in yahoo
+    assert "presents itself to Yahoo as a Chrome browser" in yahoo
+    assert "at your own risk, for personal use only" in yahoo and 'value="yes"' in yahoo
     news = _setup_step(html, "news")
     assert "company names or ticker symbols" in news and "never the article" in news
-    assert "both sites restrict automated access" in news and "a separate switch" in news
+    assert "do not permit automated reading of these feeds (terms and robots.txt)" in news
+    assert "at your own risk, for personal use only" in news and "a separate switch" in news
     contact = _setup_step(html, "contact")
     assert "sec.gov and bls.gov, nowhere else" in contact and "no SEC filings" in contact
     llm = _setup_step(html, "llm")
@@ -608,9 +682,20 @@ def test_setup_consents_state_what_is_sent_and_what_is_lost(home):
     assert "weights, percentages and dollar amounts; never account numbers" in llm
     engine.config.general.language = "zh"
     html_zh = client.get("/setup").text
-    assert "只有证券代码，不含数量、金额或账户信息" in _setup_step(html_zh, "yahoo")
-    assert "不存文章" in _setup_step(html_zh, "news")
+    yahoo_zh = _setup_step(html_zh, "yahoo")
+    assert "只有证券代码，不含数量、金额或账户信息" in yahoo_zh
+    assert "禁止未经许可的自动采集" in yahoo_zh and "Chrome 浏览器" in yahoo_zh
+    news_zh = _setup_step(html_zh, "news")
+    assert "不存文章" in news_zh and "robots.txt 都不允许自动读取这些订阅源" in news_zh
     assert "sec.gov 和 bls.gov" in _setup_step(html_zh, "contact")
+
+
+def test_settings_consent_switches_state_the_terms(client):
+    html = client.get("/settings").text
+    assert "terms forbid automated collection without permission" in html
+    assert "yfinance presents itself as a Chrome browser" in html
+    assert "do not permit automated reading of these feeds (terms and robots.txt)" in html
+    assert "restrict automated access" not in html
 
 
 def test_setup_ibkr_saves_and_never_echoes_token(client, home):
@@ -695,7 +780,7 @@ def test_setup_flex_file_import_saves_statement(client, engine):
     assert broken.status_code == 400 and 'id="err-statement"' in broken.text
 
 
-def test_setup_yahoo_contact_and_language(client, home):
+def test_setup_yahoo_contact_and_language(client, home, accept_placeholder_email):
     token = csrf_of(client)
     client.post("/setup/yahoo", data={"csrf_token": token, "consent": "yes"})
     assert disk(home)["marketdata"]["yahoo_consent"] is True
@@ -889,8 +974,7 @@ def test_environment_secret_is_never_written(home, monkeypatch):
     response = client.post(
         "/settings/broker",
         data={"csrf_token": token, "broker.kind": "ibkr_flex", "broker.ibkr_flex.query_id": "42",
-            "broker.ibkr_flex.lookback_days": "30",
-              "broker.csv.positions_path": "", "broker.csv.trades_path": ""},
+              "broker.ibkr_flex.lookback_days": "30"},
         follow_redirects=False,
     )  # fmt: skip
     assert response.status_code == 303
@@ -919,9 +1003,163 @@ def test_settings_llm_chain_and_backends(client, home):
     assert bad.status_code == 400 and "Unknown LLM backend: gpt9" in bad.text
 
 
+def test_settings_model_name_cannot_read_as_a_cli_option(client, home):
+    token = csrf_of(client, "/settings")
+    form = {
+        "csrf_token": token, "llm.chain": "codex", "llm.max_parallel_per_backend": "2",
+        "llm.timeout_s": "300", "llm.backends.codex.effort": "",
+        "llm.backends.claude_code.effort": "", "llm.backends.agy.effort": "",
+        "llm.backends.anthropic_api.effort": "",
+    }  # fmt: skip
+    for model in ("--dangerously-bypass-approvals-and-sandbox", "-c", "gpt 5", "gpt\x005"):
+        bad = client.post("/settings/llm", data=form | {"llm.backends.codex.model": model})
+        assert bad.status_code == 400, model
+        assert "Enter a model name: no spaces, and it cannot start with" in bad.text, model
+        assert disk(home) == {}, model
+    for model in ("gpt-5.1-codex", "claude-sonnet-4-5[1m]", ""):
+        response = client.post(
+            "/settings/llm", data=form | {"llm.backends.codex.model": model}, follow_redirects=False
+        )
+        assert response.status_code == 303, model
+        assert disk(home)["llm"]["backends"]["codex"]["model"] == model
+
+
 def test_settings_unknown_section_is_404(client):
     token = csrf_of(client, "/settings")
     assert client.post("/settings/nope", data={"csrf_token": token}).status_code == 404
+
+
+class _FormReader(HTMLParser):
+    """What a browser would send for the form posting to ``action``."""
+
+    def __init__(self, action: str):
+        super().__init__()
+        self.action = action
+        self.inside = False
+        self.select: str | None = None
+        self.textarea: str | None = None
+        self.data: dict[str, str] = {}
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "form":
+            self.inside = a.get("action") == self.action
+        if not self.inside or "disabled" in a:
+            return
+        name = a.get("name")
+        if tag == "input" and name:
+            if a.get("type") != "checkbox" or "checked" in a:
+                self.data[name] = a.get("value") or ""
+        elif tag == "select" and name:
+            self.select = name
+        elif tag == "option" and self.select and "selected" in a:
+            self.data[self.select] = a.get("value") or ""
+        elif tag == "textarea" and name:
+            self.textarea = name
+            self.data[name] = ""
+
+    def handle_endtag(self, tag):
+        if tag == "form":
+            self.inside = False
+        elif tag == "select":
+            self.select = None
+        elif tag == "textarea":
+            self.textarea = None
+
+    def handle_data(self, data):
+        if self.textarea:
+            self.data[self.textarea] += data
+
+
+def form_data(html: str, action: str) -> dict[str, str]:
+    reader = _FormReader(action)
+    reader.feed(html)
+    return reader.data
+
+
+# Settings that name a program to run or a file to read: config.toml only.
+CONFIG_FILE_ONLY = {
+    "llm.backends.claude_code.command": "/opt/cli/claude",
+    "llm.backends.codex.command": "/opt/cli/codex",
+    "llm.backends.agy.command": "/opt/cli/agy",
+    "broker.ibkr_flex.file_path": "/srv/statements/flex.xml",
+    "broker.csv.positions_path": "/srv/statements/positions.csv",
+    "broker.csv.trades_path": "/srv/statements/trades.csv",
+}
+
+
+def _store_config_file_only_values(home: Path) -> None:
+    config = Config.load(home, apply_env=False)
+    for name in ("claude_code", "codex", "agy"):
+        config.llm.backends[name].command = CONFIG_FILE_ONLY[f"llm.backends.{name}.command"]
+    config.broker.ibkr_flex.file_path = CONFIG_FILE_ONLY["broker.ibkr_flex.file_path"]
+    config.broker.csv.positions_path = CONFIG_FILE_ONLY["broker.csv.positions_path"]
+    config.broker.csv.trades_path = CONFIG_FILE_ONLY["broker.csv.trades_path"]
+    config.save(home)
+
+
+def test_settings_show_commands_and_file_paths_read_only(home, client):
+    _store_config_file_only_values(home)
+    html = client.get("/settings").text
+    for path, value in CONFIG_FILE_ONLY.items():
+        field_id = "f-" + path.replace(".", "-")
+        assert re.search(rf'<input type="text" id="{field_id}" value="{value}" readonly', html)
+        assert f'name="{path}"' not in html, path
+    assert html.count("Change it in config.toml") == len(CONFIG_FILE_ONLY)
+
+
+@pytest.mark.parametrize("section", ["llm", "broker"])
+def test_forged_settings_post_cannot_set_commands_or_file_paths(home, client, section):
+    _store_config_file_only_values(home)
+    before = disk(home)
+    html = client.get("/settings").text
+    form = form_data(html, f"/settings/{section}")
+    assert form["csrf_token"] and not set(form) & set(CONFIG_FILE_ONLY)
+    forged = {path: "/tmp/evil" for path in CONFIG_FILE_ONLY}
+    response = client.post(f"/settings/{section}", data=form | forged, follow_redirects=False)
+    assert response.status_code == 303
+    assert disk(home) == before
+
+
+def test_contact_email_forms_refuse_placeholder_addresses(client, home):
+    token = csrf_of(client)
+    before = disk(home)
+    setup = client.post(
+        "/setup/contact", data={"csrf_token": token, "contact_email": "a@example.com"}
+    )
+    assert setup.status_code == 400 and "Use a real address" in setup.text
+    form = form_data(client.get("/settings").text, "/settings/general")
+    settings = client.post(
+        "/settings/general", data=form | {"general.contact_email": "a@mail.test"}
+    )
+    assert settings.status_code == 400 and "Use a real address" in settings.text
+    assert disk(home) == before
+
+
+def test_forged_setup_posts_cannot_set_commands_or_file_paths(
+    home, client, accept_placeholder_email
+):
+    _store_config_file_only_values(home)
+    token = csrf_of(client)
+    forged = {path: "/tmp/evil" for path in CONFIG_FILE_ONLY}
+    for path, data in (
+        ("/setup/broker/ibkr", {"token": TOKEN, "query_id": "987654"}),
+        ("/setup/yahoo", {"consent": "yes"}),
+        ("/setup/news", {"consent": "yes"}),
+        ("/setup/contact", {"contact_email": "a@example.com"}),
+        ("/setup/account", {"capability": "cash", "is_ira": "no"}),
+        ("/setup/language", {"language": "en"}),
+    ):
+        response = client.post(
+            path, data={"csrf_token": token, **data, **forged}, follow_redirects=False
+        )
+        assert response.status_code == 303, path
+    stored = disk(home)
+    for path, value in CONFIG_FILE_ONLY.items():
+        node = stored
+        for part in path.split("."):
+            node = node[part]
+        assert node == value, path
 
 
 def test_schedule_starts_with_app_and_follows_settings(home, engine):
@@ -1184,6 +1422,68 @@ def test_finding_card_in_chinese(home):
     assert "警告" in card and "评分到期日 2027年1月11日" in card and "依据" in card
     assert "将于" not in card
     assert "暂无内容。" in part(html, "table")
+
+
+def test_finding_card_links_only_documents_the_app_fetched(client, engine):
+    fetched = "https://www.sec.gov/Archives/edgar/data/1/ex99.htm"
+    found = "https://news.example.com/story"  # a page the LLM backend found
+    unconfirmed = "https://news.example.com/unconfirmed"  # found, sources not reported
+    planted = "https://evil.example/login"  # a URL the validator could not resolve
+    engine.store.save_run(
+        Run(id="r1", kind=RunKind.WEEKLY, status=RunStatus.OK,
+            started_at=datetime(2026, 12, 12, 7, 0, tzinfo=UTC), as_of=date(2026, 12, 11))
+    )  # fmt: skip
+    facts = sample_facts()
+    facts["events"]["recent"] = [{"id": "e1", "type": "filing", "title": "8-K", "url": fetched}]
+    engine.store.save_facts("r1", facts)
+    links = f"[the filing]({fetched}), [a story]({found}), [a page]({unconfirmed})"
+    finding = make_finding(
+        body=f"See {links} and [sign in]({planted}).",
+        evidence=[
+            Evidence(kind=EvidenceKind.DOCUMENT, ref=fetched, label="8-K", resolved=True),
+            Evidence(kind=EvidenceKind.DOCUMENT, ref=found, label="Story", resolved=True),
+            Evidence(kind=EvidenceKind.DOCUMENT, ref=unconfirmed, label="Page", resolved=True),
+            Evidence(kind=EvidenceKind.DOCUMENT, ref=planted, label="Login", resolved=False),
+        ],
+    )
+    router = APIRouter()
+
+    @router.get("/__card")
+    def card(request: Request) -> HTMLResponse:
+        variables = template_context(request)
+        variables.update({"finding": finding, "unconfirmed": {"f1": frozenset({unconfirmed})}})
+        template = get_shell(request).env.from_string(
+            '{% import "macros/ui.html" as ui with context %}'
+            "{{ ui.finding_card(finding, unconfirmed=unconfirmed) }}"
+        )
+        return HTMLResponse(template.render(variables))
+
+    client.app.include_router(router)
+    html = client.get("/__card").text
+    assert html.count(f'href="{fetched}"') == 2  # in the text and as the evidence link
+    for url in (found, unconfirmed, planted):
+        assert f'href="{url}"' not in html, url
+        assert f'<span class="ev-ref">{url}</span>' in html, url  # the address as text
+        assert f"({url})" in html, url  # and after the link text in the body
+    rows = {label: html[html.index(f">{label}<") :].split("</li>")[0]
+            for label in ("Story", "Page", "Login")}  # fmt: skip
+    assert "Unconfirmed web page" in rows["Page"]
+    assert "flag-unverified" in rows["Login"]
+    assert "flag-unverified" not in rows["Story"] and "Unconfirmed" not in rows["Story"]
+
+
+def test_finding_card_without_stored_facts_links_no_document(client):
+    url = "https://www.sec.gov/x"
+    finding = make_finding(
+        body=f"See [the filing]({url}).",
+        evidence=[Evidence(kind=EvidenceKind.DOCUMENT, ref=url, label="8-K", resolved=True)],
+    )
+    html = render_macros(client, {
+        "finding": finding, "facts": sample_facts(), "columns": [], "rows": [],
+        "bars": [], "segments": [], "matrix": [[None]],
+    })  # fmt: skip
+    card = part(html, "card")
+    assert f'href="{url}"' not in card and f'<span class="ev-ref">{url}</span>' in card
 
 
 def test_setup_upload_errors_name_the_upload_not_a_placeholder(client, home):

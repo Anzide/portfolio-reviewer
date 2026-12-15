@@ -381,7 +381,7 @@ def test_hedge_verification_statement_is_checked_for_order_language():
         assert "will fall" in (out.rejected or "")
 
 
-# -- real-run fixes: direction of verifications, findings about the sheet, headlines ---
+# -- direction of verifications, findings about the sheet, headlines -------------------
 
 DRAWDOWN_WARNING = dict(
     title="NVDA could see a deep drawdown",

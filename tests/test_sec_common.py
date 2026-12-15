@@ -1,7 +1,7 @@
 """SecClient: fair-access rules, maps, submissions, documents, text extraction.
 
 All fixtures are synthetic (made-up issuers and values), shaped like the real
-EDGAR responses described in data/research/events-sources.md section 2.
+EDGAR responses.
 """
 
 import json

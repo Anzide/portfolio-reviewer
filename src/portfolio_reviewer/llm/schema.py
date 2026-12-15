@@ -2,8 +2,7 @@
 
 Every backend is asked for one JSON object that matches a schema. The four
 vendors accept different schema dialects, so the schema that is *sent* is a
-portable subset generated from the pydantic output model (research
-``llm-backends.md`` section 8):
+portable subset generated from the pydantic output model:
 
 1. The root is ``{"type": "object"}``.
 2. Every object has ``"additionalProperties": false`` and lists every property

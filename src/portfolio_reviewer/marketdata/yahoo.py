@@ -1,8 +1,8 @@
 """Yahoo Finance through ``yfinance``.
 
-Yahoo has no official API and its terms restrict automated access, so this
-provider refuses every call (``AuthRequired``) until the user has acknowledged
-that once (``config.marketdata.yahoo_consent``).
+Yahoo has no official API and its terms forbid automated collection without
+permission, so this provider refuses every call (``AuthRequired``) until the
+user has acknowledged that once (``config.marketdata.yahoo_consent``).
 
 ``yfinance`` sits behind the small ``YahooClient`` seam: ``YFinanceClient`` (and
 ``use_private_yfinance_cache``, which it calls) is the only code here that
@@ -10,7 +10,7 @@ imports it, and tests replace it with a fake. The provider
 does all parsing, flagging and retrying, so that logic is tested without the
 network.
 
-Quirks handled here (see ``data/research/market-data.md`` section 3.1):
+Quirks handled here:
 
 * **Rate limits.** ``yf.download()`` never raises: a 429 turns into an all-NaN
   column and a log line, which reads as "no data". This provider therefore
@@ -52,7 +52,7 @@ Quirks handled here (see ``data/research/market-data.md`` section 3.1):
   coverage. Yahoo gives no holdings date, so ``as_of`` is the fetch date and
   ``Provenance.as_of`` is ``None``.
 * **Option quotes** with a zero bid, a crossed or wide market, no open interest
-  or an implausible IV are flagged ``UNRELIABLE`` (research section 7).
+  or an implausible IV are flagged ``UNRELIABLE``.
 """
 
 from __future__ import annotations
@@ -100,8 +100,8 @@ log = logging.getLogger(__name__)
 NEW_YORK = ZoneInfo("America/New_York")
 # A bar for the current local date is only final after this local time.
 SESSION_SETTLED_LOCAL = dtime(18, 0)
-# Research: back off at least 15 minutes after a 429 (Yahoo's own advice is
-# "try after a while"; more requests only extend the block).
+# Back off at least 15 minutes after a 429 (Yahoo's own advice is "try after a
+# while"; more requests only extend the block).
 RATE_LIMIT_BACKOFF_S = 900.0
 # How long actions seen during a price fetch are reused by ``get_actions``.
 ACTIONS_MEMO_S = 600.0
@@ -112,7 +112,7 @@ UNREACHABLE_PAUSE_S = 900.0
 # Where yfinance's on-disk caches go, below the app's data folder.
 YFINANCE_CACHE_SUBDIR = ("cache", "yfinance")
 
-# Option quote quality thresholds (research section 7).
+# Option quote quality thresholds.
 MAX_RELATIVE_SPREAD = 0.5  # (ask - bid) / mid
 MAX_ASK_BID_RATIO = 2.0
 MIN_IV = 0.01

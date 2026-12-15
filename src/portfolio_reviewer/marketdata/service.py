@@ -4,7 +4,9 @@ Every public method returns data together with its provenance and quality
 flags and never raises because a provider failed. When a fetch fails the
 service serves what the store has, adds ``STALE`` where that is out of date,
 records the failure (``fetch_failures()``, ``provider_status()``) and moves on,
-so a review is never blocked by the network.
+so a review is never blocked by the network. ``summarize_failures()`` turns
+recorded failures into lines for the user: one per kind of failure, and only a
+count for the requests that wait for Yahoo Finance's terms to be acknowledged.
 
 Providers per capability are tried in order of
 ``registry.rank(provider, capability)`` and then their list position. A
@@ -19,7 +21,7 @@ bypasses ``net.Http`` and its circuit breaker) reports that as ``RateLimited``.
 A provider with a ``use_data_folder(path)`` method is given the app's data
 folder (the database's folder) for any files it or its library keeps.
 
-Freshness policy (research ``market-data.md`` section 5):
+Freshness policy:
 
 * prices live in the store's ``prices`` table. A symbol is refetched when the
   requested start is earlier than anything fetched before (full history), or
@@ -43,6 +45,7 @@ from __future__ import annotations
 import logging
 import threading
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from datetime import time as dtime
 from pathlib import Path
@@ -73,6 +76,7 @@ from .base import (
 from .classify import apply_overrides, override_for, validate_overrides
 from .fred import RISK_FREE_SERIES
 from .registry import capabilities_of, default_providers, rank
+from .yahoo import YahooProvider
 
 log = logging.getLogger(__name__)
 
@@ -178,7 +182,22 @@ MESSAGES: dict[str, Text] = {
         "en": "; showing cached data from {fetched}",
         "zh": "；改用 {fetched} 缓存的数据",
     },
+    # One line for the same failure of several keys (symbols, pairs, series).
+    "failure.no_provider_many": {
+        "en": "No working provider for {capability} ({count}: {keys})",
+        "zh": "{capability}没有可用的数据源（共 {count} 项：{keys}）",
+    },
+    "failure.failed_many": {
+        "en": "{provider} could not fetch {capability} ({count}: {keys}): {error}",
+        "zh": "{provider} 获取{capability}失败（共 {count} 项：{keys}）：{error}",
+    },
+    "failure.served_stale_many": {"en": "; showing cached data", "zh": "；改用缓存的数据"},
+    "failure.keys_more": {"en": "{keys} and {n} more", "zh": "{keys} 及另外 {n} 项"},
+    "failure.key_sep": {"en": ", ", "zh": "、"},
 }
+
+# A line that stands for several failed keys names at most this many of them.
+SHOWN_KEYS = 5
 
 
 def capability_label(capability: str, lang: str) -> str:
@@ -257,6 +276,18 @@ class FetchFailure(Model):
     error: str
     served_stale: bool = False  # cached data was served instead
     message: str  # for the user, in the configured language
+
+
+@dataclass(frozen=True)
+class FailureSummary:
+    """Failed requests as the user reads them (``MarketData.summarize_failures``)."""
+
+    count: int  # distinct failed requests
+    # Requests not made because Yahoo Finance waits for its terms to be
+    # acknowledged and no other provider of that data is set up.
+    yahoo_terms: int
+    # The other failures, one line per kind (capability, provider, error).
+    lines: list[str] = field(default_factory=list)
 
 
 class ProviderStatus(Model):
@@ -563,7 +594,9 @@ class MarketData:
             served_stale=served_from is not None,
             message=message,
         )
-        log.warning("%s", message)
+        # The user reads failures through ``fetch_failures`` (stage messages,
+        # data notes); the log keeps them only for whoever enables INFO.
+        log.info("%s", message)
         with self._lock:
             self._failures.append(failure)
 
@@ -592,6 +625,79 @@ class MarketData:
         """Failures recorded by this instance, oldest first (for run notes)."""
         with self._lock:
             return list(self._failures)
+
+    def waits_for_yahoo_terms(self, capability: str) -> bool:
+        """True when no provider of ``capability`` is set up and one of them
+        is Yahoo Finance waiting for its terms to be acknowledged."""
+        waiting = False
+        for provider in self._providers_for(capability):
+            is_configured = getattr(provider, "is_configured", None)
+            if not callable(is_configured) or is_configured():
+                return False
+            if provider.name == YahooProvider.name:
+                waiting = True
+        return waiting
+
+    def summarize_failures(self, failures: Sequence[FetchFailure]) -> FailureSummary:
+        """``failures`` as the user reads them. A failure repeated for the same
+        key counts once. Requests no provider could take because Yahoo
+        Finance waits for its terms are only counted (``yahoo_terms``); the
+        others become one line per kind of failure (same capability,
+        provider and error): its own message for one key, else one line with
+        the count and the first ``SHOWN_KEYS`` keys."""
+        groups: dict[tuple[str, str | None, str | None, bool], dict[str, FetchFailure]] = {}
+        terms: set[tuple[str, str]] = set()
+        waiting: dict[str, bool] = {}
+        for f in failures:
+            if f.provider is None:
+                if f.capability not in waiting:
+                    waiting[f.capability] = self.waits_for_yahoo_terms(f.capability)
+                if waiting[f.capability]:
+                    terms.add((f.capability, f.key))
+                    continue
+                # Without a provider the message carries no error text.
+                kind = (f.capability, None, None, f.served_stale)
+            else:
+                kind = (f.capability, f.provider, f.error, f.served_stale)
+            groups.setdefault(kind, {}).setdefault(f.key, f)
+        lines = [self._failure_line(kind, list(by_key.values())) for kind, by_key in groups.items()]
+        count = len(terms) + sum(len(by_key) for by_key in groups.values())
+        return FailureSummary(count=count, yahoo_terms=len(terms), lines=lines)
+
+    def _failure_line(
+        self, kind: tuple[str, str | None, str | None, bool], failures: list[FetchFailure]
+    ) -> str:
+        if len(failures) == 1:
+            return failures[0].message
+        capability, provider, error, served_stale = kind
+        keys = [f.key for f in failures]
+        shown = tr(MESSAGES["failure.key_sep"], self.lang).join(keys[:SHOWN_KEYS])
+        if len(keys) > SHOWN_KEYS:
+            shown = tr(
+                MESSAGES["failure.keys_more"], self.lang, keys=shown, n=len(keys) - SHOWN_KEYS
+            )
+        label = capability_label(capability, self.lang)
+        if provider is None:
+            line = tr(
+                MESSAGES["failure.no_provider_many"],
+                self.lang,
+                capability=label,
+                count=len(keys),
+                keys=shown,
+            )
+        else:
+            line = tr(
+                MESSAGES["failure.failed_many"],
+                self.lang,
+                provider=provider,
+                capability=label,
+                count=len(keys),
+                keys=shown,
+                error=error or "",
+            )
+        if served_stale:
+            line += tr(MESSAGES["failure.served_stale_many"], self.lang)
+        return line
 
     def provider_status(self) -> list[ProviderStatus]:
         """One row per provider for the settings page."""

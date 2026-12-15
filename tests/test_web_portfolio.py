@@ -599,7 +599,10 @@ def add_run(
 @pytest.fixture
 def full_run(engine):
     store = engine.store
-    add_run(store, "run1", facts=full_facts("run1"),
+    # The filing the app fetched: the one document an alert's evidence may link.
+    filing = {"id": "e1", "type": "filing", "title": "8-K", "url": "https://www.sec.gov/x"}
+    events = {"upcoming": [], "recent": [filing], "next_dates": [], "sources": []}
+    add_run(store, "run1", facts=full_facts("run1", events=events),
             stage_errors={"events": "SEC is not reachable"},
             report=ReviewReport(
                 run_id="run1", generated_at=GENERATED, language="en",

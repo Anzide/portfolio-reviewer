@@ -27,10 +27,14 @@
   {% else %}
   <div class="field-head">
     <label for="{{ id }}">{{ t(spec.label) }}</label>
-    {%- if spec.judgment %} <span class="badge tone-muted" title="{{ t('shell.settings.judgment_hint') }}">{{ t("shell.settings.judgment") }}</span>{% endif %}{{ hint(spec) }}
+    {%- if spec.judgment %} <span class="badge tone-muted" title="{{ t('shell.settings.judgment_hint') }}">{{ t("shell.settings.judgment") }}</span>{% endif %}
+    {%- if spec.kind == "readonly" %} {{ ui.state_badge(t("shell.settings.config_only"), "muted") }}{% endif %}{{ hint(spec) }}
   </div>
   <span class="control">
-  {% if spec.kind == "select" %}
+  {% if spec.kind == "readonly" %}
+    {# No name: the value is never sent back with the form. #}
+    <input type="text" id="{{ id }}" value="{{ f.value }}" readonly spellcheck="false"{{ placeholder(spec) }}>
+  {% elif spec.kind == "select" %}
     <select id="{{ id }}" name="{{ spec.path }}"{% if f.error %} aria-invalid="true" aria-describedby="{{ described }}"{% endif %}>
       {% for option in spec.options %}
       <option value="{{ option }}"{% if option == f.value %} selected{% endif %}>{{ t("shell.settings.option." ~ spec.option_labels ~ "." ~ (option or "default")) }}</option>

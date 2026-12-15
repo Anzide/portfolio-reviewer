@@ -6,7 +6,8 @@ out as text), images disabled (nothing is fetched from elsewhere) and every
 link marked ``rel="noopener noreferrer"``. markdown-it already refuses
 ``javascript:``, ``vbscript:`` and ``data:`` link targets. In text an agent
 wrote, a link stays clickable only when it is one of the alert's document
-evidence URLs; any other link is shown as plain text with its address.
+evidence URLs that is a document the app itself fetched (``evidence_url``);
+any other link is shown as plain text with its address.
 
 Formatting. Every helper takes ``lang`` and returns ``MISSING`` (an em dash)
 for ``None``, NaN and infinity, so a template never shows "nan" and never
@@ -23,7 +24,7 @@ from __future__ import annotations
 import logging
 import math
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from datetime import date, datetime, tzinfo
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
@@ -88,9 +89,9 @@ def markdown(text: str | None, links: Iterable[str] | None = None) -> Markup:
     """Markdown -> safe HTML. ``None`` or blank -> empty markup.
 
     ``links``: the URLs that may stay clickable. ``None`` keeps every link
-    (text the user wrote); for text an agent wrote, pass the alert's document
-    evidence URLs (``evidence_links``): any other link is shown as plain text
-    with its address, so a model cannot plant a clickable link of its own."""
+    (text the user wrote); for text an agent wrote, pass ``evidence_links``:
+    any other link is shown as plain text with its address, so a model cannot
+    plant a clickable link of its own."""
     if not text or not text.strip():
         return Markup("")
     env: dict[str, Any] = {}
@@ -145,15 +146,33 @@ def unconfirmed_pages(
     return out
 
 
-def evidence_links(findings: Iterable[Any]) -> frozenset[str]:
-    """The document evidence URLs of ``findings`` that the validator did not
-    reject (``resolved`` is not false): the only links agent text may keep."""
+def evidence_url(ev: Any, fetched: frozenset[str]) -> str | None:
+    """The link target of one piece of document evidence, or ``None``.
+
+    A URL a model wrote is a link only when the validator did not reject it
+    (``resolved`` is not false) and it is a document the app itself fetched
+    for the run: ``fetched``, from ``agents.validate.fetched_document_urls``.
+    A web page the LLM backend found, confirmed or not, is never one; the
+    page shows its address as plain text."""
+    if getattr(ev.kind, "value", ev.kind) != "document" or ev.resolved is False:
+        return None
+    ref = ev.ref.strip()
+    return safe_url(ref) if ref in fetched else None
+
+
+def evidence_links(
+    findings: Iterable[Any], fetched: Callable[[str], frozenset[str]]
+) -> frozenset[str]:
+    """The URLs of ``findings``' document evidence that are links
+    (``evidence_url``): the only links agent text may keep. ``fetched`` maps
+    a run id to the documents the app fetched for that run."""
     out: set[str] = set()
     for finding in findings:
+        urls = fetched(finding.run_id)
         for ev in getattr(finding, "evidence", None) or []:
-            kind = getattr(ev.kind, "value", ev.kind)
-            if kind == "document" and ev.resolved is not False and safe_url(ev.ref):
-                out.add(ev.ref.strip())
+            url = evidence_url(ev, urls)
+            if url is not None:
+                out.add(url)
     return frozenset(out)
 
 

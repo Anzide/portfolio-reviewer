@@ -162,10 +162,10 @@ def utcnow() -> datetime:
 MESSAGES: dict[str, Text] = {
     "skip.consent": {
         "en": (
-            "Not run: this provider's terms restrict automated access. It runs only "
-            "after you turn on “{switch}” in Settings."
+            "Not run: this provider's terms do not permit automated collection. It runs "
+            "only after you turn on “{switch}” in Settings."
         ),
-        "zh": "未运行：该数据源的条款限制自动访问，需要先在设置中打开“{switch}”才会运行。",
+        "zh": "未运行：该数据源的条款不允许自动采集，需要先在设置中打开“{switch}”才会运行。",
     },
     "skip.key": {
         "en": "Not run: needs your own API key ({key}) in Settings",
@@ -816,7 +816,7 @@ class EventService:
         try:
             return RefreshReport.model_validate(data)
         except ValueError:
-            return None  # written by an older version; the next refresh replaces it
+            return None  # stored in a shape this model does not read; the next refresh replaces it
 
     def _skip_reason(self, source: EventSource) -> SourceRun | None:
         name = source.name

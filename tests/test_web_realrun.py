@@ -263,7 +263,7 @@ def test_settings_offer_the_news_feed_switch_with_its_terms(home, engine, client
     html = client.get("/settings").text
     assert 'name="events.news_feeds_consent"' in html
     assert "Google News" in html and "Yahoo Finance" in html
-    assert "separate from" in html
+    assert "separate from the yahoo finance prices switch" in html.lower()
     token = rv.token_of(client, "/settings")
     response = client.post("/settings/events", data={"csrf_token": token,
                                                      "events.news_feeds_consent": "1"},
@@ -350,6 +350,25 @@ def test_code_written_summary_without_a_known_reason_still_says_so(home, engine,
     text = _text(client.get("/").text)
     assert "Written by code" in text
     assert "no LLM agent" not in text
+
+
+def test_code_written_summary_with_an_unknown_reason_sentence_keeps_it_in_the_body(
+    home, engine, client
+):
+    # A stored run whose last paragraph is a reason sentence the app does not
+    # define: the page still renders, marks the summary as written by code and
+    # shows the sentence once, as part of the summary.
+    unknown = "This summary was produced without a model for a reason not listed here."
+    pf.add_run(engine.store, "run1", facts=pf.full_facts("run1"), report=ReviewReport(
+        run_id="run1", generated_at=pf.GENERATED, language="en", headline="2 findings",
+        summary=f"This review has 2 findings.\n\n{unknown}", llm_used=False, findings_total=2,
+    ).model_dump(mode="json"))  # fmt: skip
+    response = client.get("/")
+    assert response.status_code == 200
+    text = _text(response.text)
+    assert "Written by code" in text
+    assert text.count(unknown) == 1
+    assert text.index("This review has 2 findings.") < text.index(unknown)
 
 
 # -- 8. finding cards: deadline and tax tag ----------------------------------------------------

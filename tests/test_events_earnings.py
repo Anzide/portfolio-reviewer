@@ -117,7 +117,7 @@ def test_infer_fiscal_period(report, anchor, expected):
 
 
 def test_to_utc_reads_yfinance_epoch_seconds_and_iso_strings():
-    # Research: get_info() returns epoch seconds; 1797282000 = 2026-12-14T21:00Z.
+    # yfinance get_info() returns epoch seconds; 1797282000 = 2026-12-14T21:00Z.
     assert to_utc(1797282000) == datetime(2026, 12, 14, 21, 0, tzinfo=UTC)
     assert to_utc("2026-12-14T21:00:00Z") == datetime(2026, 12, 14, 21, 0, tzinfo=UTC)
     assert to_utc(None) is None and to_utc(float("nan")) is None and to_utc("garbage") is None
@@ -189,7 +189,7 @@ def test_yahoo_estimated_upcoming_and_reported_quarters():
 def test_yahoo_confirmed_date_gets_time_and_session():
     info = {
         "quoteType": "EQUITY",
-        "earningsTimestampStart": 1797282000,  # 2026-12-14 16:00 ET (research ORCL value)
+        "earningsTimestampStart": 1797282000,  # 2026-12-14 16:00 ET
         "earningsTimestampEnd": 1797282000,
         "isEarningsDateEstimate": False,
         "mostRecentQuarter": epoch(2026, 8, 31),
@@ -507,7 +507,7 @@ def test_live_yahoo_earnings_for_public_tickers():
     assert not any(e.symbol == "GLD" for e in events)
 
 
-# -- review fixes ------------------------------------------------------------------------
+# -- Yahoo client errors, unreachable gate, duplicate rows, keys -------------------------
 
 
 def test_yahoo_fresh_upcoming_date_beats_a_stale_past_estimate_for_the_same_quarter():

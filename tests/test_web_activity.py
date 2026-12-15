@@ -946,8 +946,18 @@ def test_manual_outcomes_only_for_claims_code_cannot_score(client, engine):
     )
 
 
+def fetched_filing_events(*urls: str) -> EventsFacts:
+    """The events section of a run whose filings the app fetched from ``urls``."""
+    return EventsFacts(
+        recent=[
+            {"id": f"e{i}", "type": "filing", "title": "8-K", "url": url}
+            for i, url in enumerate(urls)
+        ]
+    )
+
+
 def test_finding_detail_resolves_evidence_against_the_runs_facts(client, engine):
-    save_run_with_facts(engine.store)
+    save_run_with_facts(engine.store, events=fetched_filing_events("https://www.sec.gov/x"))
     seed_events(engine.store)
     engine.store.save_findings(
         [
@@ -1000,6 +1010,54 @@ def test_finding_detail_resolves_evidence_against_the_runs_facts(client, engine)
     assert "70%" in html  # stated confidence
     assert "Not scored yet" in html.split('id="outcome-h"', 1)[1]
     assert 'href="/runs#run-run1"' in html
+
+
+def test_alert_page_links_only_documents_the_app_fetched(client, engine):
+    fetched = "https://www.sec.gov/Archives/edgar/data/1/ex99.htm"
+    found = "https://news.example.com/story"  # a page the LLM backend found
+    planted = "https://evil.example/login"  # a URL the validator could not resolve
+    save_run_with_facts(engine.store, events=fetched_filing_events(fetched))
+    body = f"See [the filing]({fetched}), [a story]({found}) and [sign in]({planted})."
+    engine.store.save_findings(
+        [
+            finding(
+                "f1",
+                body=body,
+                evidence=[
+                    Evidence(kind=EvidenceKind.DOCUMENT, ref=fetched, label="8-K", resolved=True),
+                    Evidence(kind=EvidenceKind.DOCUMENT, ref=found, label="Story", resolved=True),
+                    Evidence(
+                        kind=EvidenceKind.DOCUMENT, ref=planted, label="Login", resolved=False
+                    ),
+                ],
+            )
+        ]
+    )
+    html = client.get("/alerts/f1").text
+    assert html.count(f'href="{fetched}"') == 2  # in the text and in the evidence check
+    for url in (found, planted):
+        assert f'href="{url}"' not in html
+        assert f'<code class="ev-ref">{url}</code>' in html  # the address, as plain text
+        assert f"({url})" in html  # and after the link text in the body
+    check = html.split('id="evidence-check-h"', 1)[1].split("</section>", 1)[0]
+    assert "flag-unverified" in check[check.index(">Login") :].split("</tr>")[0]
+
+
+def test_alert_page_without_stored_facts_links_no_document(client, engine):
+    url = "https://www.sec.gov/x"
+    engine.store.save_findings(
+        [
+            finding(
+                "f1",
+                evidence=[
+                    Evidence(kind=EvidenceKind.DOCUMENT, ref=url, label="8-K", resolved=True)
+                ],
+            )
+        ]
+    )
+    html = client.get("/alerts/f1").text
+    assert f'href="{url}"' not in html
+    assert f'<code class="ev-ref">{url}</code>' in html
 
 
 def _rule_evidence() -> list[Evidence]:
@@ -1371,7 +1429,7 @@ def test_runs_page_shows_estimates_with_the_badge(client, engine):
 
 
 def test_agent_links_are_clickable_only_for_document_evidence(client, engine):
-    save_run_with_facts(engine.store)
+    save_run_with_facts(engine.store, events=fetched_filing_events("https://www.sec.gov/f"))
     engine.store.save_findings([
         finding("w1", body="See [the filing](https://www.sec.gov/f) and [a blog](https://blog.example/x).",
                 critic_note="Compare [this](https://other.example/y).",
@@ -1396,7 +1454,11 @@ def test_unconfirmed_web_pages_are_labelled(client, engine):
                 evidence=[Evidence(kind=EvidenceKind.DOCUMENT, ref="https://news.example/b",
                                    label="article", resolved=True)]),
     ])  # fmt: skip
-    assert "Unconfirmed web page" in client.get("/alerts/w2").text
+    html = client.get("/alerts/w2").text
+    assert "Unconfirmed web page" in html
+    # Labelled, and shown as plain text: never a link.
+    assert 'href="https://news.example/a"' not in html
+    assert '<code class="ev-ref">https://news.example/a</code>' in html
     assert "Unconfirmed web page" not in client.get("/alerts/w3").text
 
 

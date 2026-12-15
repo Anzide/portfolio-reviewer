@@ -10,7 +10,8 @@ Two ways in:
 Both hand the XML to ``parse_flex_statement``, a tolerant parser on
 ``defusedxml``.
 
-Safety rules that shape the client (see ``data/research/ibkr-flex.md``):
+Safety rules that shape the client (user-facing summary in docs/SETUP.md,
+section 1.6 "Good to know"):
 
 * IBKR allows 1 request per second and 10 per minute per token, shared by both
   endpoints. ``FLEX_HOST_POLICY`` keeps under that (8 per minute).
@@ -115,7 +116,7 @@ MAX_RANGE_DAYS = 365  # fd/td at most 365 days apart (IBKR limit)
 LOCKOUT_COOLDOWN = timedelta(hours=6)  # after 1025; IBKR does not say how long it lasts
 PROTOCOL_COOLDOWN = timedelta(hours=1)  # after 1017 or an unknown error code
 
-# Error-code classes (research section 1.3, with the cross-check corrections).
+# IBKR Flex Web Service error codes, grouped by how the client reacts.
 TRANSIENT_CODES = frozenset({1001, 1009, 1021})
 IN_PROGRESS_CODES = frozenset({1019})
 THROTTLE_CODES = frozenset({1018})

@@ -1,7 +1,7 @@
 """Claude Code CLI backend (``claude -p``) on the user's own subscription login.
 
-Command line, output shape and error shapes are the ones verified live in
-research ``llm-backends.md`` section 2 (Claude Code 2.1.346):
+Command line, output shape and error shapes are the ones verified live with
+Claude Code 2.1.346:
 
 * ``--tools ""`` (no tools at all), ``--safe-mode`` (no CLAUDE.md, skills,
   plugins, hooks, user MCP), ``--strict-mcp-config`` (no MCP servers) and
@@ -397,7 +397,7 @@ def parse_result(
         # verified. No object plus a recorded safety stop is treated as a refusal.
         raise BackendRefused(f"claude_code: the run ended on a safety stop ({tail(raw_text, 300)})")
     if not isinstance(data, dict):
-        # The CLI gave up on the schema: the field is absent (research 2.2).
+        # The CLI gave up on the schema: the field is absent.
         raise InvalidOutput(
             "claude_code returned no structured_output",
             raw_text=raw_text,

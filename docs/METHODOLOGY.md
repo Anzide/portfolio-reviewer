@@ -99,6 +99,10 @@ source; holdings with neither are unclassified.
   (default 0.70). Correlations are signed by position direction, so a long
   and a short in two correlated assets are a hedge, not a cluster. Cash-like
   assets and assets with annual volatility below 2% are left out.
+- **Related positions.** The same tree cut at a correlation of 0.50 (or at
+  the cluster threshold, if that is set lower) gives looser groups. The Risk page shows them in a second table, "Related
+  positions", below the clusters; a group with the same members as a cluster
+  is not repeated there.
 
 Limits: one year of daily returns describes the recent regime only;
 correlations rise in sell-offs, so clusters and diversification look better in
@@ -264,7 +268,7 @@ decide reports "not evaluated" with the reason instead of staying silent.
 | Margin | margin cushion, leverage, negative SMA, look-ahead margin deficit, day-trading status |
 | Cash | idle cash, borrowing while holding cash-like assets, margin loan, trading on unsettled cash in a cash account, negative cash in an IRA or cash account |
 | Concentration | single name, cluster, tiny leftover positions, positions without a thesis, stale thesis |
-| Corporate actions | pending action on a holding, symbol no longer listed or halted, splits |
+| Corporate actions | pending action on a holding, symbol no longer listed or halted, splits, special dividend on the underlying of a held option (OCC may adjust the option) |
 
 The tax checks run only when `tax.profile` is `us_taxable` (`off` hides them).
 
@@ -292,8 +296,23 @@ as IBKR wrote them). Where the broker
 data leaves it unknown (CSV files, or a Flex query without those fields), the
 settings `account.capability` and `account.is_ira` fill it in; a value the
 broker reports always wins. `tax.profile = "us_ira"` also makes the account
-count as an IRA, whatever the other two say. Checks that
-depend on the account type and find it unknown report "not evaluated".
+count as an IRA, whatever the other two say.
+
+These checks depend on the account type:
+
+- trading on unsettled cash in a cash account, and negative cash in an IRA or
+  cash account: both report "not evaluated" while cash or margin is unknown
+  (the second not when the account is known to be an IRA);
+- margin loan (an IRA or a cash account cannot borrow);
+- post-expiry margin (in an IRA or a cash account, cash must pay for the
+  shares delivered);
+- in or near the money into expiry (in a cash account, settled cash stands in
+  for the available funds the broker did not report);
+- negative SMA and day-trading status (neither applies to a cash account);
+- payment in lieu of dividends (not in an IRA).
+
+While cash or margin is unknown, the checks after the first item treat the
+account as a margin account.
 
 **Rule alerts beyond housekeeping** (no model needed): a thesis whose
 quantitative condition triggered; high and critical events about a held

@@ -1,7 +1,7 @@
 """Return panels built from adjusted closes.
 
-Conventions (docs/ARCHITECTURE.md, research ``analytics-method.md`` sections 0
-and 2.1-2.2):
+Conventions (docs/ARCHITECTURE.md and docs/METHODOLOGY.md, section 1
+"Conventions"):
 
 * Input is a *wide* frame of split- and dividend-adjusted closes: a
   ``DatetimeIndex`` of exchange-local dates, one column per market symbol.
@@ -41,8 +41,8 @@ CoverageStatus = Literal["core", "sparse", "short", "empty"]
 
 
 class ReturnsParams(Model):
-    """Window and minimum-history policy. Defaults are the daily ones from the
-    research (1 year of daily returns, at least half a year per asset)."""
+    """Window and minimum-history policy. Defaults are the daily ones (1 year of
+    daily returns, at least half a year per asset)."""
 
     window: int = 252  # number of return periods ending at ``as_of``
     min_obs: int = 126  # valid returns an asset needs to enter the sample matrix
@@ -56,7 +56,7 @@ class ReturnsParams(Model):
 
     @classmethod
     def weekly(cls) -> ReturnsParams:
-        """Weekly (W-FRI) cross-check policy: 3 years, at least 78 weeks."""
+        """Weekly (W-FRI) policy, a check on the daily figures: 3 years, at least 78 weeks."""
         return cls(
             window=156,
             min_obs=78,

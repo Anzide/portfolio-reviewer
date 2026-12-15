@@ -185,7 +185,7 @@ def test_input_validation():
 
 
 # ---------------------------------------------------------------------------
-# Review fixes
+# Edge cases: time zones, duplicate dates, stale rows, partial weeks, FX
 
 
 def test_timezone_aware_and_intraday_index_is_read_as_exchange_dates():

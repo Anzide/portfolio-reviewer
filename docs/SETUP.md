@@ -22,8 +22,8 @@ The same steps are shown on the app's Setup page.
    leave **Valid For IP Address** empty: home IP addresses change, and a
    mismatch gives error 1013.
 4. Copy the token (a long string of digits) into **Settings > Broker** or the
-   Setup page. Enter its expiry date in the "token expires" field: IBKR has
-   no way to tell the app, and an expired token gives error 1012.
+   Setup page. Enter its expiry date in the "Token expiry date" field: IBKR
+   has no way to tell the app, and an expired token gives error 1012.
 5. Generating another token later replaces this one. If another program uses
    Flex with the same IBKR user, it must use the same token.
 
@@ -100,8 +100,8 @@ Broker**. Saving does not contact IBKR. Fetch a first statement with
   wrong token counts toward it. The app therefore stops by itself:
   - after a configuration error (wrong or expired token, wrong query id, IP
     restriction, service turned off: errors 1010-1016 and 1020) it makes no
-    further Flex request until you change the token or query id, or clear
-    the block on the Setup page;
+    further Flex request until you change the token or query id, or press
+    **Allow one more try** on the Setup page;
   - after error 1017 or an unknown error code it pauses for one hour;
   - after error 1025 it pauses all Flex requests for six hours, whatever the
     settings.
@@ -149,7 +149,8 @@ positions (required) and one with trades (optional). Upload them on the Setup
 page (copied to `imports/` in the settings folder) or import them once:
 
 ```sh
-uv run pfr import-csv positions.csv --trades trades.csv --as-of 2026-12-11
+uv run pfr import-csv ~/portfolio/positions.csv \
+  --trades ~/portfolio/trades.csv --as-of 2026-12-11
 ```
 
 Without `--as-of` the command dates the snapshot today. When no broker is set
@@ -241,7 +242,9 @@ date,symbol,side,quantity,price,commission,currency
 ## 4. The settings folder
 
 Everything lives in one folder: `~/.portfolio-reviewer` by default, or the
-folder given by `--home` or `PFR_HOME`. It is created readable only by you.
+folder given with `--home PATH` (before or after the command name, as in
+`pfr --home PATH status` or `pfr status --home PATH`) or `PFR_HOME`. It is
+created readable only by you.
 
 | Path | What it holds |
 |---|---|
@@ -270,11 +273,24 @@ TOML; `pfr init` writes it with every default. Sections:
 | `[schedule]` | `enabled`, `daily_at`, `weekly_on` |
 
 The review thresholds are judgment calls, not standards; the Settings page
-marks them as such. Per-agent overrides (`[llm.agents.<role>]`) are edited in
-`config.toml` only. An agent's `model` applies only to the first backend of
-its chain; a backend reached by fail-over uses its own
-`[llm.backends.<name>]` model. Its `effort` applies to the first backend, and
-to later ones only where the value is valid for them.
+marks them as such. A few settings can be changed in `config.toml` only:
+
+- per-agent overrides (`[llm.agents.<role>]`);
+- `[llm.backends.<name>]` `command`, the path of a CLI backend's executable
+  when it is not on your `PATH` (empty means look it up on `PATH`);
+- the broker file paths `broker.ibkr_flex.file_path`,
+  `broker.csv.positions_path` and `broker.csv.trades_path`. An upload on the
+  Setup page stores the file in `imports/` and points the broker at it;
+  `pfr import-csv` and `pfr import-flex-xml` set them only while no broker is
+  set up.
+
+The Settings page shows the command and the file paths but does not change
+them.
+
+An agent's `model` applies only to the first backend of its chain; a backend
+reached by fail-over uses its own `[llm.backends.<name>]` model. Its `effort`
+applies to the first backend, and to later ones only where the value is valid
+for them.
 
 An empty `model` means the backend's own default; for `claude_code` and
 `anthropic_api` that is the mid-tier model (Sonnet), because a review reads

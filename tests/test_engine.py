@@ -9,6 +9,7 @@ The other review test modules import this world.
 from __future__ import annotations
 
 import json
+import logging
 import math
 import os
 import re
@@ -785,7 +786,8 @@ def test_status_after_a_review(home):
 
 
 def test_stale_thesis_check_is_not_reset_by_automatic_checks(home):
-    # The thesis was last edited on 2026-01-05, 340 days before AS_OF: stale (CC-5).
+    # The thesis was last edited on 2026-01-05, 340 days before AS_OF: stale
+    # (concentration.stale_thesis).
     engine = make_engine(home, llm=FakeLLM())
     add_thesis(engine)
     stale = "concentration.stale_thesis"
@@ -854,7 +856,7 @@ def test_daily_gate_measures_from_the_last_successful_review(home, monkeypatch):
     assert seen == [NOW]  # not the failed run's start
 
 
-# -- defects found in end-to-end runs ------------------------------------------------------
+# -- event windows, fallback reasons, failure messages, hedge cool-down --------------------
 
 
 class RecordingSource(FakeSource):
@@ -938,8 +940,7 @@ def test_no_llm_run_says_model_use_was_turned_off(home, monkeypatch):
     run_id = engine.run_job(JobKind.MANUAL, progress, use_llm=False)
     report = ReviewReport.model_validate(engine.store.report(run_id))
     assert "disabled" in seen
-    # The pipeline (or, while it lacks the reason, the engine) writes the
-    # sentence; either way it says models were off, not that none was usable.
+    # The sentence says models were off, not that none was usable.
     assert "backend" not in report.summary and " off " in report.summary
     assert progress.final()["agents"] is StageStatus.SKIPPED
 
@@ -955,24 +956,6 @@ def test_code_report_reasons_no_backend_and_nothing_new(home, monkeypatch):
     assert "nothing_new" in seen and "no_backend" not in seen
     report = ReviewReport.model_validate(daily.store.report(run_id))
     assert "no agent was run" in report.summary
-
-
-def test_code_report_reason_with_a_pipeline_that_does_not_know_it(home, monkeypatch):
-    import portfolio_reviewer.engine as engine_module
-
-    real = engine_module.fallback_report
-    old_reasons = {None, "no_llm", "all_failed", "daily_quiet", "editor"}
-
-    def old_pipeline(facts, rules, lang, *, reason="no_llm", **kwargs):
-        if reason not in old_reasons:
-            raise KeyError(f"reason.{reason}")
-        return real(facts, rules, lang, reason=reason, **kwargs)
-
-    monkeypatch.setattr(engine_module, "fallback_report", old_pipeline)
-    engine = make_engine(home, llm=FakeLLM())
-    run_id = engine.run_job(JobKind.MANUAL, Recorder(), use_llm=False)
-    report = ReviewReport.model_validate(engine.store.report(run_id))
-    assert "No LLM backend" not in report.summary and "turned off" in report.summary
 
 
 class FailingRatesProvider(FakeProvider):
@@ -1266,6 +1249,95 @@ def test_review_on_a_new_home_with_no_network_completes_partial(
     assert touched == []
 
 
+YAHOO_TERMS = {
+    "en": "Yahoo Finance is off until you acknowledge its terms: run "
+    "`pfr init --accept-yahoo-terms` or use the setup page",
+    "zh": "Yahoo Finance 未启用：请运行 `pfr init --accept-yahoo-terms`，"
+    "或在设置页面确认其使用条款",
+}
+YAHOO_OFF = {
+    "en": "Yahoo Finance is off (terms not acknowledged)",
+    "zh": "Yahoo Finance 未启用（尚未确认使用条款）",
+}
+
+
+@pytest.mark.parametrize("lang", ["en", "zh"])
+def test_review_without_yahoo_terms_says_so_once_instead_of_per_symbol(
+    tmp_path, monkeypatch, caplog, lang
+):
+    """A first run: Yahoo not acknowledged, no key and no contact email, so no
+    provider can give classification or prices."""
+    for env in ("PFR_IBKR_FLEX_TOKEN", "PFR_IBKR_FLEX_QUERY_ID", "ANTHROPIC_API_KEY", "PFR_HOME"):
+        monkeypatch.delenv(env, raising=False)
+    import sys
+    import types
+    from pathlib import Path
+
+    class NoYFinance(types.ModuleType):
+        def __getattr__(self, name: str) -> Any:
+            raise AssertionError("Yahoo must not be called before its terms are acknowledged")
+
+    monkeypatch.setitem(sys.modules, "yfinance", NoYFinance("yfinance"))
+    config = Config()
+    config.general.language = lang
+    config.broker.kind = "csv"
+    config.broker.csv.positions_path = str(Path(__file__).parent / "fixtures/csv/positions.csv")
+    config.save(tmp_path)
+    http = Http(transport=httpx.MockTransport(NoNetwork()), sleep=lambda s: None)
+    engine = Engine(tmp_path, clock=lambda: NOW, http=http, llm=None, event_sources=[])
+    progress = Recorder()
+    with caplog.at_level("WARNING"):
+        run_id = engine.run_job(JobKind.MANUAL, progress)
+
+    done = {n: (s, m) for n, s, m in progress.events if s is not StageStatus.RUNNING}
+    classification, prices = done["classification"], done["prices"]
+    # The cause and its fix once, in the first stage that needed Yahoo; the
+    # next stage names the cause only.
+    assert classification[0] is StageStatus.FAILED and prices[0] is StageStatus.FAILED
+    assert YAHOO_TERMS[lang] in classification[1] and YAHOO_OFF[lang] in prices[1]
+    assert YAHOO_TERMS[lang] not in prices[1]
+    run = engine.store.get_run(run_id)
+    assert sum(YAHOO_TERMS[lang] in m for m in run.stage_errors.values()) == 1
+    notes = engine.store.facts(run_id)["data_notes"]
+    assert sum(YAHOO_TERMS[lang] in n for n in notes) == 1
+    # No line per symbol anywhere: not in the stages, the notes or the log.
+    no_provider = "No working provider" if lang == "en" else "没有可用的数据源"
+    texts = [classification[1], prices[1], *run.stage_errors.values(), *notes]
+    assert not [t for t in texts if no_provider in t], texts
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING], caplog.records
+
+
+def test_classification_with_every_request_failed_is_not_ok(home):
+    class NoClassification(FakeProvider):
+        def get_security_info(self, symbols):
+            from portfolio_reviewer.marketdata.base import ProviderError
+
+            raise ProviderError("network is unreachable")
+
+    engine = make_engine(home, llm=None, provider=NoClassification())
+    progress = Recorder()
+    run_id = engine.run_job(JobKind.MANUAL, progress)
+    assert progress.final()["classification"] is StageStatus.FAILED
+    message = engine.store.get_run(run_id).stage_errors["classification"]
+    # Placeholder records of unclassified symbols are not counted as loaded.
+    assert message.startswith("0 symbols"), message
+
+
+def test_the_same_failure_for_many_symbols_is_one_line_in_the_stage(home):
+    engine = make_engine(home, llm=None, provider=FailingProvider())
+    progress = Recorder()
+    run_id = engine.run_job(JobKind.MANUAL, progress)
+    message = engine.store.get_run(run_id).stage_errors["prices"]
+    lines = message.split(": ", 1)[1].split("; ")
+    prices = [line for line in lines if "daily prices" in line]
+    assert len(prices) == 1, message
+    assert re.fullmatch(
+        r"offline_fake could not fetch daily prices \(\d+: (\w+, ){4}\w+ and \d+ more\): "
+        r"network is unreachable",
+        prices[0],
+    ), prices
+
+
 # -- market-data failures name what was asked for, not the capability id --------------------
 
 
@@ -1518,9 +1590,9 @@ def test_runs_left_running_by_a_dead_process_are_marked_interrupted(home):
     orphan = engine.store.create_run(RunKind.MANUAL)
     orphan.stats = {"owner_pid": int(dead.stdout)}
     engine.store.save_run(orphan)
-    legacy = engine.store.create_run(RunKind.WEEKLY)  # written before runs had an owner
-    legacy.started_at = NOW - timedelta(hours=3)
-    engine.store.save_run(legacy)
+    unowned = engine.store.create_run(RunKind.WEEKLY)  # no owner recorded
+    unowned.started_at = NOW - timedelta(hours=3)
+    engine.store.save_run(unowned)
     alive = engine.store.create_run(RunKind.DAILY)
     alive.stats = {"owner_pid": os.getpid()}
     engine.store.save_run(alive)
@@ -1534,7 +1606,7 @@ def test_runs_left_running_by_a_dead_process_are_marked_interrupted(home):
     config.save(home)
     make_engine(home, llm=None)  # a restart
 
-    for run_id in (orphan.id, legacy.id, stuck.id):
+    for run_id in (orphan.id, unowned.id, stuck.id):
         run = engine.store.get_run(run_id)
         assert run.status is RunStatus.FAILED, run
         assert run.finished_at is not None

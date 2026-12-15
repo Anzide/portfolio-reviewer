@@ -226,6 +226,31 @@ def test_fred_csv_source_events_alerts_and_licence():
     assert len(seen) == 1
 
 
+@pytest.mark.parametrize(
+    ("series_id", "owner"),
+    [
+        ("BAMLH0A0HYM2", "ICE Data Indices"),
+        ("BAMLC0A0CM", "ICE Data Indices"),
+        ("BAMLH0A3HYC", "ICE Data Indices"),
+        ("BAA10Y", "Moody's"),
+        ("VIXCLS", "Chicago Board Options Exchange"),
+    ],
+)
+def test_copyrighted_fred_series_are_internal_use_only_and_cite_their_owner(series_id, owner):
+    spec = next(s for s in FRED_SERIES if s.series_id == series_id)
+    assert spec.licence is Licence.INTERNAL_USE_ONLY
+    assert spec.attribution.startswith(owner)
+    assert "via FRED (internal use only, not for redistribution)" in spec.attribution
+
+
+def test_public_fred_series_keep_their_publisher_attribution():
+    internal = {"BAMLH0A0HYM2", "BAMLC0A0CM", "BAMLH0A3HYC", "BAA10Y", "VIXCLS"}
+    for spec in FRED_SERIES:
+        if spec.series_id not in internal:
+            assert spec.licence is Licence.UNKNOWN
+            assert spec.attribution.endswith("via FRED")
+
+
 def test_fred_source_chinese_titles():
     http = mock_http(lambda r: httpx.Response(200, text=fred_fixture()))
     events = fred_source(http, lang="zh").fetch(query(TODAY))
@@ -535,7 +560,7 @@ def test_build_stress_sources_order_and_keys():
     assert keyed[0].uses_api is True
 
 
-# -- review fixes ------------------------------------------------------------------------------
+# -- corrupt downloads and partial FRED answers ------------------------------------------------
 
 
 def test_fredgraph_zip_with_a_corrupt_member_is_a_value_error():

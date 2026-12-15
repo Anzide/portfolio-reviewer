@@ -192,7 +192,7 @@ def codes(report: ExposureReport) -> set[str]:
     return {i.code for i in report.issues}
 
 
-# -- research section 8.A -----------------------------------------------------------------
+# -- case A: two stocks, one fund and cash ------------------------------------------------
 
 
 def case_a() -> tuple[PortfolioSnapshot, dict, dict]:
@@ -208,7 +208,7 @@ def case_a() -> tuple[PortfolioSnapshot, dict, dict]:
     return snapshot, info, holdings
 
 
-def test_research_case_a_concentration_by_issuer_and_by_holding():
+def test_case_a_concentration_by_issuer_and_by_holding():
     r = compute_exposure(*case_a())
     issuer = r.concentration_issuer
     # A 50,000, B 20,000, C 12,000, D 8,000 over 90,000 risky exposure (cash excluded).
@@ -231,7 +231,7 @@ def test_research_case_a_concentration_by_issuer_and_by_holding():
     assert holding.largest_id == "E"
 
 
-def test_research_case_a_breakdowns_cash_and_leverage():
+def test_case_a_breakdowns_cash_and_leverage():
     r = compute_exposure(*case_a())
     assert weight(r, "asset_class", "equity") == pytest.approx(0.90)
     assert weight(r, "asset_class", "cash_like") == pytest.approx(0.10)
@@ -544,7 +544,7 @@ def expiry_for(t_years: float) -> date:
     return AS_OF + timedelta(days=round(t_years * 365) - 1)
 
 
-def test_research_case_h_delta_adjusted_notional_from_mark():
+def test_delta_adjusted_notional_from_mark():
     expiry = expiry_for(1.0)
     assert year_fraction(AS_OF, expiry) == pytest.approx(1.0)
     price = bs_price(C, 100, 100, 1.0, 0.20, r=0.05)  # 10.450584
@@ -583,7 +583,7 @@ def test_option_falls_back_to_supplied_vol_when_mark_is_unusable():
     assert fallback.affected_weight == pytest.approx(abs(line.delta_notional_base) / 100_002)
 
 
-def test_research_short_put_delta():
+def test_short_put_delta():
     expiry = expiry_for(0.25)  # 91 days -> t = 0.2493
     t = year_fraction(AS_OF, expiry)
     price = bs_price(P, 100, 100, t, 0.30, r=0.05)
@@ -591,7 +591,7 @@ def test_research_short_put_delta():
     inputs = {"SPY": OptionMarketInputs(spot=100, rate=0.05)}
     r = compute_exposure(snapshot, {"SPY": fund_info("SPY")}, {}, option_inputs=inputs)
     line = r.options.lines[0]
-    # Research F: delta of the put -0.437097 at T = 0.25; one day less moves it slightly.
+    # Delta of the put -0.437097 at T = 0.25; one day less moves it slightly.
     assert line.delta == pytest.approx(-0.437097, abs=1e-3)
     assert line.delta_notional_base == pytest.approx(-1 * 100 * line.delta * 100)
     assert line.delta_notional_base > 0  # a short put is long the underlying
@@ -838,7 +838,7 @@ def test_params_reject_non_finite_values():
         ExposureParams(min_reliable_iv=float("inf"))
 
 
-# -- review fixes ------------------------------------------------------------------------------
+# -- non-finite inputs, partial holdings, supplied volatility ----------------------------------
 
 
 def test_option_with_non_finite_fx_or_multiplier_never_leaks_nan():
@@ -896,7 +896,7 @@ def test_weights_are_scaled_by_the_sum_of_long_weights():
         h("INDEX FUTURE DEC26", -0.03, asset_category="DE"),
     ]
     r = compute_exposure(snapshot, info, {"E": hold("E", lines)})
-    # Long weights 107%: every line is divided by 1.07 (market-data.md 3.4 correction).
+    # Long weights 107%: every line is divided by 1.07 (renormalised by the long sum).
     ids = {ln.id: ln.exposure_base for ln in r.concentration_issuer.lines}
     assert ids["ticker:A"] == pytest.approx(100_000 * 0.70 / 1.07)
     assert r.funds[0].derivatives_base == pytest.approx(-100_000 * 0.03 / 1.07)
@@ -946,7 +946,7 @@ def test_option_rate_and_spot_issues_state_the_weight_affected():
     assert spot.affected_weight == pytest.approx(d / r.net_liquidation)
 
 
-# -- end-to-end run fixes (2026-12) ------------------------------------------------------------
+# -- commodity trusts, leverage, broker cash, issuers ------------------------------------------
 
 
 def test_physical_commodity_trust_needs_no_look_through():

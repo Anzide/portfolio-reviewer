@@ -1,6 +1,7 @@
 {
   "common": {
     "hint": "Help",
+    "not_advice": "Analysis of your own data. Not investment, tax or legal advice.",
     "severity": {
       "critical": "Critical",
       "warning": "Warning",

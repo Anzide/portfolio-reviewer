@@ -185,7 +185,7 @@ def test_full_run_covers_every_non_tax_check_and_is_json_safe():
     assert len({f.id for f in findings}) == len(findings)
 
 
-def test_every_registered_non_tax_check_has_research_wording_in_both_languages():
+def test_every_registered_non_tax_check_has_wording_in_both_languages():
     en = run_all(rich_ctx("en"), raise_errors=True)
     zh = run_all(rich_ctx("zh"), raise_errors=True)
     assert [r.dedupe_key for r in en.results] == [r.dedupe_key for r in zh.results]

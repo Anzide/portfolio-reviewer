@@ -2,7 +2,7 @@
 OpenFIGI mapper, against synthetic EDGAR / OpenFIGI responses.
 
 Every fixture is made up (issuers, CUSIPs, values), shaped like the real
-responses described in data/research/market-data.md sections 3.4 and 3.5.
+EDGAR and OpenFIGI responses.
 """
 
 import json
@@ -715,7 +715,7 @@ def test_sec_holdings_survive_an_openfigi_failure():
     assert any("without a ticker yet: 3 (73.7% of the fund)" in n for n in notes)
 
 
-# -- review fixes --------------------------------------------------------------------------
+# -- tickers, LEI, amendment feeds, derivative-heavy funds ---------------------------------
 
 
 def test_normalize_listed_ticker_reads_bloomberg_exchange_suffixes():

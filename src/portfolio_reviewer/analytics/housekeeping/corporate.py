@@ -1,10 +1,10 @@
 """Corporate-action housekeeping checks.
 
-Rules and test cases: ``data/research/housekeeping-rules.md`` sections 8 and 9.
+Summary for users: docs/METHODOLOGY.md, section 8 "Account housekeeping and rule checks".
 
-Checks (research ids in brackets):
+Checks:
 
-* ``corporate.pending`` [CX-1]: a filing on a held name in the last 30 days
+* ``corporate.pending``: a filing on a held name in the last 30 days
   that signals a corporate action: 8-K items 1.01, 2.01, 3.01, 3.03, 5.03
   with the event's own severity (graded by item in
   ``events.sec_edgar.ITEM_SEVERITY``: ``high`` is ``warning``, ``critical``
@@ -16,19 +16,19 @@ Checks (research ids in brackets):
   amendments included. Events of type ``corporate_action`` count too.
   Tender offers become ``critical`` within 3 trading days of an election
   deadline when the event carries one (``payload["election_deadline"]``).
-* ``corporate.listing`` [CX-2]: a held symbol that is halted without a
+* ``corporate.listing``: a held symbol that is halted without a
   resumption time, or that was in an earlier Nasdaq Trader directory file and
   has been missing for 2 consecutive daily files. ``critical``. Symbols never
   in the directory (OTC, foreign) are not judged.
-* ``corporate.split`` [CX-3]: a split with an ex-date since the previous
+* ``corporate.split``: a split with an ex-date since the previous
   snapshot. ``info`` when the quantity moved by the ratio; ``warning`` for a
   reverse split or when the quantity did not follow the ratio (a data problem).
-* ``corporate.special_dividend`` [research 8.1]: a cash distribution of at
+* ``corporate.special_dividend``: a cash distribution of at
   least $0.125 per share that looks non-regular (marked special, or at least
   twice the recent median), on an underlying of held options. OCC may adjust
   the options. ``info``.
 
-Option adjustments themselves (CX-4) are ``options.adjusted``.
+Option adjustments themselves are ``options.adjusted``.
 
 Not covered, because no input carries them yet: spin-offs, rights offerings
 and odd-lot tenders (IBKR Flex reports them only after processing, in the
@@ -71,7 +71,7 @@ WATCH_FORMS = frozenset(
 )
 DELISTING_FORMS = frozenset({"25", "25-NSE"})
 TENDER_FORMS = frozenset({"SC TO-T", "SC TO-I", "SC 14D9"})
-OCC_SPECIAL_DIVIDEND_MIN = 0.125  # USD per share (OCC By-Laws, research 8.1)
+OCC_SPECIAL_DIVIDEND_MIN = 0.125  # USD per share (OCC By-Laws)
 _EPS = 1e-9
 
 
@@ -110,13 +110,12 @@ def _hash(parts: list[str]) -> str:
     return hashlib.sha1("|".join(sorted(parts)).encode()).hexdigest()[:12]
 
 
-# -- CX-1 pending corporate action ------------------------------------------------
+# -- corporate.pending: pending corporate action ----------------------------------
 
 
 @register_check(
     CHECK_PENDING,
     family=CheckFamily.CORPORATE_ACTIONS,
-    research_ids=("CX-1",),
     params={"lookback_days": 30, "deadline_trading_days": 3},
     description={"en": "Corporate action pending on a holding", "zh": "持仓的待处理公司行动"},
 )
@@ -240,13 +239,12 @@ def _election_deadline(ev: Event) -> date | None:
     return None
 
 
-# -- CX-2 listing and halts -------------------------------------------------------
+# -- corporate.listing: listing and halts -----------------------------------------
 
 
 @register_check(
     CHECK_LISTING,
     family=CheckFamily.CORPORATE_ACTIONS,
-    research_ids=("CX-2",),
     params={"min_missing_days": 2},
     description={"en": "Symbol no longer listed or halted", "zh": "标的已退市或停牌"},
 )
@@ -304,7 +302,7 @@ def check_listing(ctx: HousekeepingContext) -> Iterator[CheckOutput]:
         )
 
 
-# -- CX-3 splits ------------------------------------------------------------------
+# -- corporate.split: splits ------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -360,7 +358,6 @@ def ratio_text(ratio: float) -> str:
 @register_check(
     CHECK_SPLIT,
     family=CheckFamily.CORPORATE_ACTIONS,
-    research_ids=("CX-3",),
     params={"lookback_days": 30},
     description={"en": "Splits: check lots and options", "zh": "拆股：核对批次和期权"},
 )
@@ -488,10 +485,9 @@ def _trades_between(ctx: HousekeepingContext, s: SplitEvent, since: date) -> tup
 @register_check(
     CHECK_SPECIAL,
     family=CheckFamily.CORPORATE_ACTIONS,
-    research_ids=(),  # research section 8.1 table, no check id
     # ratio_to_median: an amount at least this multiple of the recent median counts
     # as non-regular. It sits well above the events module's "raise" level (1.25),
-    # because OCC never adjusts regular dividends, however large (research 8.1).
+    # because OCC never adjusts regular dividends, however large.
     params={"min_amount": OCC_SPECIAL_DIVIDEND_MIN, "ratio_to_median": 2.0, "days_ahead": 30},
     description={
         "en": "Special dividend on an option underlying",

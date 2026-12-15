@@ -578,7 +578,7 @@ def test_account_profile_from_account_information(info, expected):
 
 
 # ---------------------------------------------------------------------------
-# Parser: the corrected research sample
+# Parser: the synthetic sample statement (fixtures/ibkr_flex/activity_basic.xml)
 # ---------------------------------------------------------------------------
 
 
@@ -1066,7 +1066,7 @@ def test_setup_notes_name_the_real_button_and_the_real_pauses():
 
 
 # ---------------------------------------------------------------------------
-# Review fixes
+# Parser and client edge cases
 # ---------------------------------------------------------------------------
 
 

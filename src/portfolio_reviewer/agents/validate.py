@@ -31,7 +31,7 @@ For every agent finding:
 4. Instrument keys that are not in the facts are removed. Hedge findings are
    stricter: an unknown instrument, or order-like or promotional wording from
    :data:`BANNED_PATTERNS` (English and Chinese), rejects the finding
-   (research ``hedging-method.md`` section 7.2).
+   (docs/METHODOLOGY.md, section 10 "Agents and evidence").
 5. A finding about the fact sheet itself (what it leaves out, hidden amounts,
    its layout) is rejected (:func:`about_the_sheet`). A finding whose only
    evidence is news headlines (or unconfirmed web pages) is capped at info and
@@ -196,9 +196,8 @@ MESSAGES: dict[str, Text] = {
 }
 
 # Order-like, advisory or promotional wording that a hedge explanation must not
-# use (research hedging-method.md 7.2 b), English and Chinese. Case-insensitive
-# patterns; the imperative patterns are case-aware so a ticker after the verb
-# is recognized.
+# use, English and Chinese. Case-insensitive patterns; the imperative patterns
+# are case-aware so a ticker after the verb is recognized.
 _SENTENCE_START = r"(?:^|[.!?;:]\s+|\n\s*(?:[-*•]|\d+[.)])?\s*)"
 _BANNED_EN_CI = [
     r"\byou should\b",
@@ -343,6 +342,14 @@ def _event_index(data: Mapping[str, Any]) -> _Events:
             if isinstance(exhibit, dict) and exhibit.get("url"):
                 urls.add(str(exhibit["url"]))
     return _Events(ids, types, urls, news_urls)
+
+
+def fetched_document_urls(facts: ReviewFacts | Mapping[str, Any]) -> frozenset[str]:
+    """The URLs of the documents the app itself fetched for a run (its event
+    and exhibit URLs), as stored and as written in the prompt. A cited web
+    page the LLM backend found is not one of them."""
+    urls = _event_index(facts_data(facts)).urls
+    return frozenset(u for url in urls for u in (url, prompt_attr(url)))
 
 
 @dataclass
@@ -949,6 +956,7 @@ __all__ = [
     "banned_phrases",
     "check_verification",
     "direction_contradicts",
+    "fetched_document_urls",
     "headline_only",
     "known_instrument_keys",
     "known_symbols",

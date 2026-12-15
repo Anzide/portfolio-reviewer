@@ -5,6 +5,13 @@ description = "Local-first, multi-agent reviewer for the portfolio you already h
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12"
+keywords = ["portfolio", "risk", "investing", "ibkr", "llm", "agents", "fastapi"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Framework :: FastAPI",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Office/Business :: Financial :: Investment",
+]
 dependencies = [
     "fastapi>=0.115",
     "uvicorn>=0.30",
@@ -24,6 +31,11 @@ dependencies = [
     "openpyxl>=3.1.5",
     "markdown-it-py>=4.3.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/Anzide/portfolio-reviewer"
+Source = "https://github.com/Anzide/portfolio-reviewer"
+Issues = "https://github.com/Anzide/portfolio-reviewer/issues"
 
 [project.scripts]
 pfr = "portfolio_reviewer.cli:app"

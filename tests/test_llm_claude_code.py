@@ -72,7 +72,7 @@ def ok(payload: dict[str, Any], rc: int = 0, stderr: str = "") -> CLIResult:
 
 
 def success_payload(**overrides: Any) -> dict[str, Any]:
-    # Shape of a live run (research 2.2 and a 2026-12-12 check); values made up.
+    # Shape of a live run (checked 2026-12-12); values made up.
     payload = {
         "type": "result",
         "subtype": "success",

@@ -335,6 +335,8 @@
   {% endif %}
   {% endif %}
 </section>
+{% set fx_notes = ((rk.notes if rk else []) + (view.factors.notes if view.factors else []))|selectattr("code", "equalto", "fx_converted")|list %}
+{% if fx_notes %}<p class="muted small">{{ t("portfolio.risk.fx_source") }}</p>{% endif %}
 {% endif %}
 {% endif %}
 {% endblock %}

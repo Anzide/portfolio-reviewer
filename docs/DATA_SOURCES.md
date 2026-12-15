@@ -48,15 +48,20 @@ first once you add its key; partial sources come last.
 
 | Provider | Used for | Needs | Terms | Without it |
 |---|---|---|---|---|
-| **Yahoo Finance** via `yfinance` | daily prices with dividends and splits, classification, option chains, top-10 fund holdings; yfinance's own caches are kept in `cache/yfinance/` in the settings folder | acknowledgement | no official API; Yahoo's terms forbid automated collection without permission; personal use only ([terms](https://legal.yahoo.com/us/en/yahoo/terms/otos/index.html)) | prices only with a Tiingo key, otherwise risk, factor and scenario sections are missing; no option chains, so hedge pricing is unavailable; classification from Finnhub or SEC SIC codes |
+| **Yahoo Finance** via `yfinance` | daily prices with dividends and splits, classification, option chains, top-10 fund holdings; yfinance's own caches are kept in `cache/yfinance/` in the settings folder | acknowledgement | no official API; Yahoo's terms forbid automated collection without permission, and `yfinance` presents itself to Yahoo as a Chrome browser; at your own risk, for personal use only ([terms](https://legal.yahoo.com/us/en/yahoo/terms/otos/index.html)) | prices only with a Tiingo key, otherwise risk, factor and scenario sections are missing; no option chains, so hedge pricing is unavailable; classification from Finnhub or SEC SIC codes |
 | **Frankfurter** (`api.frankfurter.dev`) | ECB reference FX rates, used to turn the daily returns of holdings priced in another currency into base-currency returns for the risk and factor numbers. Positions themselves are valued with the FX rates in the broker statement | nothing | free use; the ECB must be cited as the source ([Frankfurter](https://frankfurter.dev/)) | Yahoo FX rates; without either, those returns stay in their own currency and the risk and factor sections say so |
 | **FRED** (`fred.stlouisfed.org`, keyless CSV) | 3-month T-bill yield for option pricing and hedge costs | nothing | public domain, citation requested; no excessive automated use ([FRED terms](https://fred.stlouisfed.org/legal/)) | option values and hedge costs note the missing rate |
 | **Tiingo** | daily prices and corporate actions | your free key | free tier for internal use only, not to be shared ([pricing](https://www.tiingo.com/about/pricing)) | Yahoo prices |
 | **Alpha Vantage** | full ETF holdings with weights | your free key (25 requests a day) | free tier ([terms](https://www.alphavantage.co/terms_of_service/)) | issuer files, N-PORT or Yahoo top 10 |
 | **Finnhub** | company classification | your free key | personal use ([terms](https://finnhub.io/terms-of-service)) | Yahoo or SEC classification |
-| **SPDR (SSGA)**, **VanEck** | daily holdings files of their ETFs | contact email (the fund's issuer is found through SEC EDGAR) | website terms: personal use, no redistribution ([SSGA](https://www.ssga.com/), [VanEck](https://www.vaneck.com/)) | N-PORT holdings, which are one to three months old |
+| **SPDR (SSGA)**, **VanEck** | daily holdings files of their ETFs | contact email (the fund's issuer is found through SEC EDGAR) | each issuer's website terms of use apply (sites: [ssga.com](https://www.ssga.com/), [vaneck.com](https://www.vaneck.com/)); the files are read for your own use and never redistributed | N-PORT holdings, which are one to three months old |
 | **SEC EDGAR** (`www.sec.gov`, `data.sec.gov`, `efts.sec.gov`) | SIC codes, fund identity, quarterly N-PORT holdings | contact email | public information; declared User-Agent with a contact address required; the app stays at half the SEC's rate limit ([SEC developer resources](https://www.sec.gov/about/developer-resources)) | no SEC classification or N-PORT look-through |
 | **OpenFIGI** (`api.openfigi.com`) | CUSIP and ISIN to ticker for N-PORT holdings | nothing; a free key raises the rate limit | free and open to the public ([OpenFIGI API](https://www.openfigi.com/api)) | N-PORT holdings without a ticker cannot be joined with your positions |
+
+Sectors from SEC SIC codes use the names of the 11 GICS sectors, assigned by
+the app's own SIC-to-sector table. GICS is a trademark of MSCI and S&P Dow
+Jones Indices; the app uses only the sector names, no GICS classification
+data.
 
 Where the free data is weak, the app says so:
 
@@ -98,12 +103,12 @@ never hidden by severity.
 | `macro_bls` | macro | CPI, jobs and other BLS releases ([schedule](https://www.bls.gov/schedule/news_release/)) | contact email (BLS blocks anonymous clients) | official public data | no BLS release dates |
 | `macro_bea` | macro | GDP and PCE releases ([schedule](https://www.bea.gov/news/schedule)) | nothing | official public data | no BEA release dates |
 | `macro_treasury` | macro | upcoming Treasury auctions ([TreasuryDirect](https://www.treasurydirect.gov/auctions/upcoming/)) | nothing | official public data | no auction dates |
-| `stress_fred` | stress | high-yield, investment-grade and CCC credit spreads, Baa spread, VIX, yield curve, financial-stress indices, once a day | nothing; with a FRED key the official API is used | FRED terms (above); ICE BofA spread series are for your internal use only and are never shared ([FRED API terms](https://fred.stlouisfed.org/docs/api/terms_of_use.html)) | no market stress signals |
+| `stress_fred` | stress | high-yield, investment-grade and CCC credit spreads, Baa spread, VIX, yield curve, financial-stress indices, once a day | nothing; with a FRED key the official API is used | FRED terms (above); the ICE BofA spreads (ICE Data Indices), the Baa spread (Moody's) and VIX (Cboe) are copyrighted series, for your internal use only and never shared ([FRED API terms](https://fred.stlouisfed.org/docs/api/terms_of_use.html)) | no market stress signals |
 | `stress_short_interest` | stress | short interest of held names, twice a month ([FINRA](https://www.finra.org/finra-data/browse-catalog/equity-short-interest)) | nothing | FINRA public data | no short-interest signals |
-| `stress_cboe` | stress | Cboe SKEW index ([Cboe](https://www.cboe.com/us/indices/dashboard/)) | nothing | public index history file, once a day | no SKEW signal |
+| `stress_cboe` | stress | Cboe SKEW index ([SKEW page](https://www.cboe.com/us/indices/dashboard/SKEW/)) | nothing | Cboe's website terms of use apply; the index history file is read once a day for your own use and never redistributed | no SKEW signal |
 | `news_finnhub` | news | company headlines and links | Finnhub key | personal use (above) | headlines only from the RSS feeds, if acknowledged |
 | `news_google_rss` | news | headlines and links, searched by company name | headline-feed acknowledgement | Google's terms and robots.txt do not permit automated reading of these feeds ([terms](https://policies.google.com/terms)) | no Google headlines |
-| `news_yahoo_rss` | news | headlines and links, filtered for relevance | headline-feed acknowledgement | Yahoo's terms restrict automated access (above) | no Yahoo headlines |
+| `news_yahoo_rss` | news | headlines and links, filtered for relevance | headline-feed acknowledgement | Yahoo's terms forbid automated collection without permission and the feed host's robots.txt disallows all automated reading (Yahoo terms above) | no Yahoo headlines |
 | `option_expiry` | positions | expiry dates of option contracts you hold | nothing | computed from your own positions | (always available) |
 
 Withdrawing an acknowledgement takes effect for stored data too: events from
@@ -117,9 +122,14 @@ is public and may be stored and shown in full.
 
 ## Attribution
 
-- FX rates: ECB reference rates, via Frankfurter.
-- Rates and stress series: FRED, Federal Reserve Bank of St. Louis, with the
-  series' own source (Board of Governors for Treasury yields, ICE Data Indices
-  for the ICE BofA spreads, Cboe for VIX).
+- FX rates: ECB reference rates, via Frankfurter; Yahoo Finance where
+  Frankfurter has no rates. The Risk page shows this source line when returns
+  of holdings were converted to the base currency.
+- 3-month T-bill yield: Board of Governors of the Federal Reserve System, via
+  FRED.
+- Stress series: each stress-signal row on the Events page names its source,
+  for FRED series with the series' owner (ICE Data Indices for the ICE BofA
+  spreads, Moody's for the Baa spread, the Chicago Board Options Exchange for
+  VIX, the Federal Reserve Banks of St. Louis and Chicago for the others).
 - With a FRED key the app shows: "This product uses the FRED® API but is not
   endorsed or certified by the Federal Reserve Bank of St. Louis."

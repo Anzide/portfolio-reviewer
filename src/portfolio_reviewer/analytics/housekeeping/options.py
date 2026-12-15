@@ -1,34 +1,34 @@
 """Option housekeeping checks: expiry, automatic exercise, early assignment,
 pin risk and the post-expiry margin test.
 
-Rules and test cases: ``data/research/housekeeping-rules.md`` sections 3 and 9
-(OCC Rule 805 exercise-by-exception at $0.01 in the money, FINRA Rule
+Summary for users: docs/METHODOLOGY.md, section 8 "Account housekeeping and rule checks".
+Sources: OCC Rule 805 exercise-by-exception at $0.01 in the money, FINRA Rule
 2360(b)(23)(A) 17:30 ET decision deadline, IBKR's 17:25 ET cut-off and its
-expiration liquidation practice, Cboe on early exercise before ex-dividend).
+expiration liquidation practice, Cboe on early exercise before ex-dividend.
 
-Checks (research ids in brackets):
+Checks:
 
-* ``options.expiry`` [OP-1]: options expiring within 5 trading days, one result
+* ``options.expiry``: options expiring within 5 trading days, one result
   per expiry date. ``info``; ``warning`` within 1 trading day for a short option
   or an in-the-money long; ``critical`` on expiry day for a short option in the
   money or within 2% of the strike.
-* ``options.moneyness`` [OP-2]: an expiring option in the money (automatic
+* ``options.moneyness``: an expiring option in the money (automatic
   exercise / assignment) or within 2% of the strike. ``warning``; ``critical``
   when the shares to be bought cost more than the available funds.
-* ``options.auto_exercise_cost`` [OP-3]: a long option in the money by less
+* ``options.auto_exercise_cost``: a long option in the money by less
   than the cost of selling the delivered shares. ``info``.
-* ``options.early_assignment_dividend`` [OP-4]: a short call in the money whose
+* ``options.early_assignment_dividend``: a short call in the money whose
   time value is below a dividend going ex within 5 trading days. ``critical`` if
   the ex-date is the next trading day, else ``warning``.
-* ``options.pin_risk`` [OP-5]: a short physically settled option expiring today
+* ``options.pin_risk``: a short physically settled option expiring today
   with the underlying within ``max(0.5% of strike, $0.10)`` of the strike.
   ``warning``.
-* ``options.post_expiry_margin`` [OP-6]: IBKR's post-expiration excess when
+* ``options.post_expiry_margin``: IBKR's post-expiration excess when
   supplied, otherwise a simulation of exercise / assignment of everything in
   the money. ``critical`` below zero, ``warning`` below 10% of net liquidation.
-* ``options.deep_itm_short`` [OP-7]: a short option in the money with less
+* ``options.deep_itm_short``: a short option in the money with less
   than $0.05 of time value and more than 5 days to expiry. ``info``.
-* ``options.adjusted`` [OP-8, CX-4]: a contract whose deliverable is not 100
+* ``options.adjusted``: a contract whose deliverable is not 100
   shares. ``info``.
 
 Prices: the underlying is the close on ``as_of``, else a held position's mark,
@@ -40,7 +40,8 @@ money, so an option closing exactly at the strike is not.
 
 Not modelled: early-close days (the texts say the cut-off is earlier then),
 OCC deliverables other than shares (cash in lieu, other securities), and option
-margin requirements other than the stock delivered (OP-6 is a lower bound).
+margin requirements other than the stock delivered (``options.post_expiry_margin``
+is a lower bound).
 """
 
 from __future__ import annotations
@@ -282,13 +283,12 @@ def _available_funds(ctx: HousekeepingContext) -> tuple[float | None, str]:
     return None, "unknown"
 
 
-# -- OP-1 expiry -----------------------------------------------------------------
+# -- options.expiry: expiry ------------------------------------------------------
 
 
 @register_check(
     CHECK_EXPIRY,
     family=CheckFamily.OPTIONS,
-    research_ids=("OP-1",),
     params={"days_ahead": 5, "near_band": 0.02},
     description={"en": "Option expirations", "zh": "期权到期"},
 )
@@ -357,13 +357,12 @@ def check_expiry(ctx: HousekeepingContext) -> Iterator[CheckOutput]:
         )
 
 
-# -- OP-2 moneyness into expiry --------------------------------------------------
+# -- options.moneyness: moneyness into expiry ------------------------------------
 
 
 @register_check(
     CHECK_MONEYNESS,
     family=CheckFamily.OPTIONS,
-    research_ids=("OP-2",),
     params={"days_ahead": 5, "near_band": 0.02},
     description={"en": "In or near the money into expiry", "zh": "临近到期的实值或近平值期权"},
 )
@@ -483,13 +482,12 @@ def check_moneyness(ctx: HousekeepingContext) -> Iterator[CheckOutput]:
     yield from _no_spot(ctx, CHECK_MONEYNESS, no_spot)
 
 
-# -- OP-3 automatic exercise that costs more than it brings ----------------------
+# -- options.auto_exercise_cost: automatic exercise that costs more than it brings ---
 
 
 @register_check(
     CHECK_EXERCISE_COST,
     family=CheckFamily.OPTIONS,
-    research_ids=("OP-3",),
     params={"days_ahead": 5, "option_commission": 0.65, "stock_exit_cost_per_share": 0.03},
     description={"en": "Automatic exercise surprise", "zh": "意外的自动行权"},
 )
@@ -549,13 +547,12 @@ def check_auto_exercise_cost(ctx: HousekeepingContext) -> Iterator[CheckOutput]:
     yield from _no_spot(ctx, CHECK_EXERCISE_COST, no_spot)
 
 
-# -- OP-4 early assignment before an ex-dividend date ----------------------------
+# -- options.early_assignment_dividend: early assignment before an ex-date ---
 
 
 @register_check(
     CHECK_EARLY_DIVIDEND,
     family=CheckFamily.OPTIONS,
-    research_ids=("OP-4",),
     params={"days_ahead": 5},
     description={
         "en": "Early-assignment risk before ex-dividend dates",
@@ -712,13 +709,12 @@ def check_early_assignment_dividend(ctx: HousekeepingContext) -> Iterator[CheckO
         )
 
 
-# -- OP-5 pin risk ---------------------------------------------------------------
+# -- options.pin_risk: pin risk --------------------------------------------------
 
 
 @register_check(
     CHECK_PIN,
     family=CheckFamily.OPTIONS,
-    research_ids=("OP-5",),
     params={"band_pct": 0.005, "band_min": 0.10},
     description={"en": "Pin risk at expiry", "zh": "到期时的 pin risk"},
 )
@@ -767,13 +763,12 @@ def check_pin_risk(ctx: HousekeepingContext) -> Iterator[CheckOutput]:
         )
 
 
-# -- OP-6 post-expiry margin -----------------------------------------------------
+# -- options.post_expiry_margin: post-expiry margin ------------------------------
 
 
 @register_check(
     CHECK_POST_EXPIRY,
     family=CheckFamily.OPTIONS,
-    research_ids=("OP-6", "MG-4"),
     params={
         "days_ahead": 3,
         "warning_share": 0.10,
@@ -964,13 +959,12 @@ def _simulate_post_expiry(
     )
 
 
-# -- OP-7 deep in-the-money short ------------------------------------------------
+# -- options.deep_itm_short: deep in-the-money short -----------------------------
 
 
 @register_check(
     CHECK_DEEP_ITM,
     family=CheckFamily.OPTIONS,
-    research_ids=("OP-7",),
     params={"max_time_value": 0.05, "min_days_to_expiry": 5},
     description={"en": "Deep in-the-money short options", "zh": "深度实值的空头期权"},
 )
@@ -1030,13 +1024,12 @@ def check_deep_itm_short(ctx: HousekeepingContext) -> Iterator[CheckOutput]:
         )
 
 
-# -- OP-8 adjusted options -------------------------------------------------------
+# -- options.adjusted: adjusted options ------------------------------------------
 
 
 @register_check(
     CHECK_ADJUSTED,
     family=CheckFamily.OPTIONS,
-    research_ids=("OP-8", "CX-4"),
     description={"en": "Adjusted (non-standard) options", "zh": "调整后的（非标准）期权"},
 )
 def check_adjusted(ctx: HousekeepingContext) -> Iterator[CheckOutput]:

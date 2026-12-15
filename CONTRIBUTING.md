@@ -26,7 +26,14 @@ The fixtures under `tests/fixtures/` are synthetic. Everything under `data/`
 and every `*.sqlite` file is ignored by git; keep it that way. Do not point a
 development folder at a real account when you share logs, screenshots or
 bug reports, and never paste a Flex token, an API key, an account number or
-real position values into an issue.
+real position values into an issue. Report a security problem privately, as
+[SECURITY.md](SECURITY.md) describes, not in an issue.
+
+If you keep an export of your own positions at `data/dev/positions.csv` (in
+the CSV format of [docs/SETUP.md](docs/SETUP.md)), `tests/test_repo_hygiene.py`
+checks that none of its distinctive numbers appears in a file git would
+publish: prices, costs, values, the account total, and share counts written
+on the same line as their ticker. Without that file the check is skipped.
 
 ## Tests
 
@@ -48,6 +55,9 @@ uv run ruff format src tests
   endpoints with public tickers and need the relevant CLI signed in or
   `ANTHROPIC_API_KEY` set. Run them only by hand, never in CI, and keep them
   few: every call counts against the provider's rate limit.
+- CI (`.github/workflows/ci.yml`) runs `ruff check`, `ruff format --check`
+  and the default test run on Ubuntu and macOS for every push and pull
+  request.
 - Never write a test that calls the IBKR Flex endpoints. Repeated failed
   requests lock out your IP address for hours.
 - Write a failing test before fixing a defect.
@@ -70,8 +80,12 @@ These keep the repository clean and the app trustworthy.
    Wealthfolio, Fincept Terminal and similar AGPL-3.0 projects, Portfolio
    Performance (EPL-1.0) and repositories without a licence file may be read
    for ideas only; copy no code, prompts or fixtures from them. Code adapted
-   from MIT, BSD or Apache-2.0 projects keeps its copyright notice and is
-   recorded in a `THIRD_PARTY_NOTICES` file.
+   from MIT, BSD or Apache-2.0 projects keeps its copyright notice, and
+   `THIRD_PARTY_NOTICES.md` at the repository root (created with the first
+   such contribution) names the source project, its licence text and the
+   repository path of every file that holds adapted code. The hygiene tests
+   accept copyright lines only in `LICENSE`, in that file and in the files it
+   names.
 4. **Numbers only from code.** Every number shown to the user or to an agent
    is computed by deterministic Python. Agents may cite numbers, never
    produce them. A new number that reaches the facts must be JSON-safe (no

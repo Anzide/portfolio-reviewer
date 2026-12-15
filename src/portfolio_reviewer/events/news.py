@@ -10,17 +10,16 @@ source id              feed                                        access
                        in a few batched requests
 =====================  ==========================================  =========================
 
-Terms (research section 5, corrected after cross-check): Google's robots.txt
-disallows ``/rss/`` and its terms forbid automated access against robots.txt;
-Yahoo's feed host disallows everything and its terms forbid automated
-collection. Neither is a default source: both declare ``requires_consent`` with
-``consent_setting = "events.news_feeds_consent"``, so the event service runs
-them only after the user switches on the headline feeds. That switch is
-separate from the Yahoo market-data acknowledgement
+Terms: Google's robots.txt disallows ``/rss/`` and its terms forbid automated
+access against robots.txt; Yahoo's feed host disallows everything and its
+terms forbid automated collection. Neither is a default source: both declare
+``requires_consent`` with ``consent_setting = "events.news_feeds_consent"``,
+so the event service runs them only after the user switches on the headline
+feeds. That switch is separate from the Yahoo market-data acknowledgement
 (``config.marketdata.yahoo_consent``), which does not cover them.
 Finnhub is an API meant for programs; it runs when the user supplies a key.
 Company press releases are not duplicated here: they arrive as SEC 8-K
-exhibits through ``sec_edgar``. GDELT (HTTP 429 on every attempt in research)
+exhibits through ``sec_edgar``. GDELT (HTTP 429 on every attempt when tried)
 and Nasdaq RSS (terms forbid automated capture) are not implemented.
 
 What is stored per headline: title (publisher suffix removed), link,

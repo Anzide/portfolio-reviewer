@@ -1,9 +1,8 @@
 """Daily fund holdings files published by the fund issuers (SPDR, VanEck).
 
 These files are a day old instead of the two to five months of N-PORT, and
-they carry tickers, so they win over N-PORT when they exist (research
-``market-data.md`` section 3.6 and gap 5: SPY's N-PORT put NVIDIA at 8.38 %
-while the daily file said 4.99 %).
+they carry tickers, so they win over N-PORT when they exist (in one check,
+SPY's N-PORT put NVIDIA at 8.38 % while the daily file said 4.99 %).
 
 Which funds are asked. A provider asks its issuer only about that issuer's own
 funds, so the user's other tickers are never sent to State Street or VanEck.
@@ -82,7 +81,7 @@ SSGA_URL = (
 VANECK_HOST = "www.vaneck.com"
 VANECK_URL = "https://www.vaneck.com/us/en/investments/{slug}/downloads/holdings/"
 
-# Slugs checked against the live site (research section 3.6).
+# Slugs checked against the live site.
 VANECK_SLUGS: dict[str, str] = {"SMH": "semiconductor-etf-smh"}
 
 ISSUER_POLICY = HostPolicy(

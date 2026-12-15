@@ -7,14 +7,14 @@ funds also carry ``Capital Gains``) and produces:
 * one ``DISTRIBUTION`` event per past ex-date inside the query window
   (``date_status = occurred``);
 * the next ex-date, when Yahoo already shows one after the last paid ex-date
-  (``info["exDividendDate"]``; ``date_status = tentative``, because the research
-  did not verify that Yahoo only shows declared dates);
+  (``info["exDividendDate"]``; ``date_status = tentative``, because it is not
+  verified that Yahoo only shows declared dates);
 * otherwise a projection from the payment cadence (monthly, quarterly,
   semi-annual, annual), flagged ``date_status = estimated``,
   ``payload["estimated"] = True`` and titled as an estimate.
 
 ``Ticker.dividends`` history is used rather than ``info["dividendDate"]``,
-which the research found stale (SOXX showed 2016-12-28). A fund that never
+which can be stale (SOXX once showed 2016-12-28). A fund that never
 distributes (GLD) simply produces nothing.
 
 Dedupe key: ``dist:{symbol}:{ex_date}``. A projected row is keyed by its

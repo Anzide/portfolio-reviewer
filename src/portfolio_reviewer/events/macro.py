@@ -22,7 +22,7 @@ or anonymous agent and 200 to one with a contact address, so the BLS source
 needs ``config.general.contact_email`` and refuses to run without it. The Fed,
 BEA and TreasuryDirect accept the generic ``portfolio-reviewer`` agent.
 
-FOMC rules from the research:
+FOMC rules:
 
 * statements post at 14:00 ET on the last day of the meeting;
 * every future date is *tentative until confirmed at the meeting immediately

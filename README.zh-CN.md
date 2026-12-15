@@ -6,7 +6,7 @@ Portfolio Reviewer 用来复盘你已经持有的投资组合。它在你自己�
 
 ![复盘页：标题、关键数字和重点提醒](docs/images/review.zh.png)
 
-截图中的投资组合是虚构的。
+截图中的投资组合是虚构的。没有券商账户也可以试用，见[用示例组合试用](#用示例组合试用)。
 
 ## 它是什么，不是什么
 
@@ -24,7 +24,7 @@ Portfolio Reviewer 用来复盘你已经持有的投资组合。它在你自己�
 
 ## 工作方式
 
-`pfr` 从券商读取对账单，存入本地 SQLite 数据库，再从公开数据源获取价格、分类、基金持仓、期权链和事件（公告、财报日期、分红、宏观数据发布、压力指标、新闻标题）。所有数字都由代码计算：含基金穿透的敞口、相关持仓群、因子 beta、压力情景、期权估值、对冲候选方案和账户事务检查；规则检查不用任何模型，直接把这些事实变成提醒。如果有可用的模型后端，五个专项 agent 会阅读一份精简的事实清单（默认只有权重和百分比，除非你允许发送金额），写出提醒草稿，每条都必须引用一个事实路径、一份文件或一个事件作为依据；随后由另一家厂商的模型做复核，决定保留、降级或删除每条草稿；最后由汇总环节排序并写出标题。在你看到之前，校验器会核对每条引用，并标出事实中找不到的数字。带有前瞻判断的提醒在生成时就写好验证条件和期限；期限过后，由代码根据已存的价格和事件判断是否应验，结果记入事后回看。
+`pfr` 从券商读取对账单，存入本地 SQLite 数据库，再从公开数据源获取价格、分类、基金持仓、期权链和事件。所有数字都由代码计算，规则检查不用任何模型，直接把计算结果变成提醒。如果有可用的模型后端，五个专项 agent 会阅读一份精简的事实清单（默认只有权重和百分比，除非你允许发送金额），写出提醒草稿，每条都必须引用一个事实路径、一份文件或一个事件作为依据；随后由另一家厂商的模型做复核，决定保留、降级或删除每条草稿；最后由汇总环节排序并写出标题。在你看到之前，校验器会核对每条引用，并标出事实中找不到的数字。带有前瞻判断的提醒在生成时就写好验证条件和期限；期限过后，由代码根据已存的价格和事件判断是否应验。
 
 ![风险页：波动率、beta、风险贡献和走势相关的持仓](docs/images/risk.zh.png)
 
@@ -38,7 +38,7 @@ Portfolio Reviewer 用来复盘你已经持有的投资组合。它在你自己�
 - **投资逻辑**：记录你持有某个标的的理由，并写下可量化的失效条件，每次复盘都由代码检查。
 - **事后回看**：按 agent、类型和严重程度统计应验、未应验和无法判定的提醒，并把校准说明反馈给下一次复盘的 agent。未处理列表只反映当前的情况，不会把每次复盘的副本堆在一起：新的复盘会取代规则检查和重新运行过的 agent 之前留下的未处理提醒。被取代的提醒状态为“已被取代”，仍会评分，在提醒页面的“已被取代”筛选里可以看到。
 - **本地网页应用**，页面包括：复盘、持仓（含账户事务）、风险（含对冲）、事件、投资逻辑、提醒（含事后回看和运行记录）和设置。每个页面底部有一条操作栏，显示最近一次任务，点击可进入任务页，“运行复盘”按钮也在这里。
-- **中英文**：网页、报告和代码生成的消息都有英文和中文，在页面右上角用 **EN / 中文** 切换。
+- **中英文**：网页、报告和代码生成的消息都有英文和中文，在顶栏用 **EN / 中文** 切换。
 
 ## 快速开始
 
@@ -48,15 +48,40 @@ Portfolio Reviewer 用来复盘你已经持有的投资组合。它在你自己�
 git clone https://github.com/Anzide/portfolio-reviewer.git
 cd portfolio-reviewer
 uv sync
+```
+
+### 用示例组合试用
+
+仓库里附带一个虚构的小型投资组合。下面的命令在单独的设置文件夹里对它运行一次复盘，然后启动网页应用，地址是 <http://127.0.0.1:8321/>：
+
+```sh
+export PFR_HOME=/tmp/pfr-demo
+uv run pfr init --language zh --accept-yahoo-terms
+uv run pfr import-csv tests/fixtures/csv/positions.csv \
+  --trades tests/fixtures/csv/trades.csv
+uv run pfr review --no-llm
+uv run pfr serve
+```
+
+`--accept-yahoo-terms` 就是下面说的 Yahoo Finance 确认；不确认就没有价格，风险页面是空的。
+
+### 使用你自己的账户
+
+打开一个新的终端（这样 `PFR_HOME` 不再指向试用文件夹）：
+
+```sh
 uv run pfr init --language zh
 uv run pfr serve
 ```
 
-`pfr init` 会创建设置文件夹（默认 `~/.portfolio-reviewer`，可用 `pfr --home PATH init` 或 `PFR_HOME` 指定），写入 `config.toml` 和数据库，并列出还缺什么。打开 <http://127.0.0.1:8321/>；在连接券商之前，应用会打开设置向导，依次完成：
+`pfr init` 会创建设置文件夹（默认 `~/.portfolio-reviewer`，可用 `--home PATH` 或 `PFR_HOME` 指定），写入 `config.toml` 和数据库，并列出还缺什么。打开 <http://127.0.0.1:8321/>；在连接券商之前，应用会打开设置向导。设置向导包括以下几部分：
 
-1. **连接券商。** 粘贴 IBKR Flex token 和 query id（IBKR 网页端的操作步骤见 [docs/SETUP.md](docs/SETUP.md)），或上传 Flex XML 文件，或上传持仓 CSV（可附交易 CSV）。
-2. **决定是否使用 Yahoo Finance。** 在你添加需要密钥的数据源之前，价格、分类、期权链、财报日期和分红都来自 Yahoo。Yahoo 没有官方 API，其条款限制自动访问，因此在你确认一次之前它不会运行（在设置向导中确认，或运行 `pfr init --accept-yahoo-terms`）。
-3. **填写联系邮箱。** 它会发给 sec.gov 和 bls.gov，这两个网站要求自动化程序表明身份；不填写时，会跳过 SEC 公告、基于 SEC 的财报日期、N-PORT、SPDR 和 VanEck 的基金持仓，以及 BLS 的数据发布日期。
+1. **券商**：粘贴 IBKR Flex token 和 query id（IBKR 网页端的操作步骤见 [docs/SETUP.md](docs/SETUP.md)），或上传 Flex XML 文件或持仓 CSV（可附交易 CSV）。
+2. **Yahoo Finance 价格**：在你添加需要密钥的数据源之前，价格、分类、期权链、财报日期和分红都来自 Yahoo。Yahoo 没有官方 API，其条款禁止未经许可的自动采集，因此在你确认一次之前它不会运行（在这里确认，或运行 `pfr init --accept-yahoo-terms`）。
+3. **新闻标题**：Google News 和 Yahoo Finance 的新闻标题订阅源，默认关闭，需要你自己打开。
+4. **联系邮箱**：它会发给 sec.gov 和 bls.gov，这两个网站要求自动化程序表明身份；不填写时，会跳过 SEC 公告、基于 SEC 的财报日期、N-PORT、SPDR 和 VanEck 的基金持仓，以及 BLS 的数据发布日期。
+5. **账户类型**：现金账户还是保证金账户、是否 IRA，在券商数据没有说明时填写。
+6. **模型后端**：哪些模型后端已安装并登录（可选，见[模型后端](#模型后端)）。
 
 之后在设置页保存的设置，从下一个任务起生效，不需要重启 `pfr serve`；正在运行的任务仍按开始时的设置完成。
 
@@ -71,20 +96,6 @@ uv run pfr review --no-llm   # 只做规则检查，报告由代码生成
 
 `pfr serve` 运行期间，每天当地时间 07:30 运行每日检查，每周六运行每周复盘；服务停止期间错过的运行，会在服务重新启动时补上。它会等到设置完成：只要券商还没有就绪、也没有导入过持仓快照，它就不启动任何复盘。定时运行失败后，最多每小时重试一次。每次复盘的最后一步，都会对期限已过的提醒做事后回看。不启动服务、按计划运行的方法见 [docs/SETUP.md](docs/SETUP.md)。
 
-### 没有券商账户时试用
-
-仓库里附带一个虚构的小型投资组合。下面的命令在单独的文件夹里对它运行一次复盘，然后打开应用：
-
-```sh
-export PFR_HOME=/tmp/pfr-demo
-uv run pfr init --language zh --accept-yahoo-terms
-uv run pfr import-csv tests/fixtures/csv/positions.csv --trades tests/fixtures/csv/trades.csv
-uv run pfr review --no-llm
-uv run pfr serve
-```
-
-`--accept-yahoo-terms` 就是上面说的 Yahoo Finance 确认；不确认就没有价格，风险页面是空的。
-
 ## 模型后端
 
 模型后端都不是必需的。没有可用的模型后端时，复盘照常运行：提醒来自规则检查，报告由代码生成。
@@ -96,7 +107,7 @@ uv run pfr serve
 | Antigravity CLI（`agy`） | `agy` 命令，用你自己的账号登录 | CLI 自身的默认模型 |
 | Anthropic API（`anthropic_api`） | API key（`ANTHROPIC_API_KEY` 或在设置中填写），或 `ant auth login` 的登录配置 | 中档的 Sonnet 模型 |
 
-模型后端按 `llm.chain` 的顺序尝试（默认依次为 Claude Code、Codex、Antigravity、Anthropic API），未安装或未登录的会被跳过；安装或登录之后，在设置向导或设置页点“重新检查”，会立即重新检查所有模型后端。复核环节优先使用与提醒作者不同厂商的模型后端。每个模型后端的模型和推理强度可以在设置中调整；在 `config.toml` 里用 `[llm.agents.<role>]` 可以为单个 agent 指定自己的模型后端顺序、模型或推理强度（role 可选 `events`、`portfolio_risk`、`holding_risk`、`thesis`、`hedge`、`critic`、`editor`）。agent 的 `model` 只用于其顺序中的第一个模型后端；故障切换后使用的模型后端用它自己在 `[llm.backends.<name>]` 中设置的模型，因为各模型后端的模型名称不通用。`effort` 用于第一个模型后端，后面的模型后端只在该取值对它有效时才使用（例如 `none` 只有 Antigravity 支持）。三个 CLI 模型后端运行时不带任何工具，并忽略你自己的 CLI 配置。Claude Code 和 Codex 的工作目录是一个空的临时文件夹；Antigravity 的工作目录是设置文件夹里的 `agy-workspace`，其中只有关闭其工具的两个 agent 文件。除非打开 `llm.allow_web_search`，否则不联网搜索。
+模型后端按 `llm.chain` 的顺序尝试（默认依次为 Claude Code、Codex、Antigravity、Anthropic API），跳过未安装或未登录的；安装或登录之后，在设置向导或设置页点“重新检查”，会立即重新检查所有模型后端。复核环节优先使用与提醒作者不同厂商的模型后端。每个模型后端的模型和推理强度可以在设置中调整；在 `config.toml` 里用 `[llm.agents.<role>]` 可以为单个 agent 指定自己的模型后端顺序、模型或推理强度（role 可选 `events`、`portfolio_risk`、`holding_risk`、`thesis`、`hedge`、`critic`、`editor`）。agent 的 `model` 只用于其顺序中的第一个模型后端；故障切换后使用的模型后端用它自己在 `[llm.backends.<name>]` 中设置的模型，因为各模型后端的模型名称不通用。`effort` 用于第一个模型后端，后面的模型后端只在该取值对它有效时才使用（例如 `none` 只有 Antigravity 支持）。三个 CLI 模型后端运行时不带任何工具，并忽略你自己的 CLI 配置。Claude Code 和 Codex 的工作目录是一个空的临时文件夹；Antigravity 的工作目录是设置文件夹里的 `agy-workspace`，其中只有关闭其工具的两个 agent 文件。除非打开 `llm.allow_web_search`，否则不联网搜索。
 
 ## 哪些数据会离开你的电脑
 
@@ -112,12 +123,12 @@ uv run pfr serve
 | 数据源 | 用途 | 需要 | 条款 |
 |---|---|---|---|
 | IBKR Flex Web Service | 持仓、交易、现金往来 | 你的 Flex token 和 query id | 你自己的账户数据 |
-| Yahoo Finance（通过 `yfinance`） | 价格、分类、期权链、基金前十大持仓、财报日期、分红 | 你的确认 | 没有官方 API；条款限制自动访问；仅限个人使用 |
+| Yahoo Finance（通过 `yfinance`） | 价格、分类、期权链、基金前十大持仓、财报日期、分红 | 你的确认 | 没有官方 API；条款禁止未经许可的自动采集；`yfinance` 会以 Chrome 浏览器的身份访问；仅限个人使用 |
 | SEC EDGAR | 公告、来自 8-K 第 2.02 项的财报日期、SIC 行业代码、N-PORT 基金持仓 | 联系邮箱 | 公开数据；必须声明 User-Agent |
 | OpenFIGI | 把 N-PORT 持仓的 CUSIP 转换为股票代码 | 无（可选免费密钥） | 对公众免费开放 |
 | SPDR（SSGA）、VanEck | 每日基金持仓文件 | 联系邮箱（基金发行人信息来自 SEC） | 网站条款；个人使用，不得再分发 |
 | Frankfurter（ECB 汇率） | 参考汇率，用于在风险和因子计算中把以其他货币计价的持仓收益率换算为基础货币收益率（持仓市值使用券商对账单中的汇率） | 无 | 免费；需注明来源为 ECB |
-| FRED | 3 个月国库券利率、信用利差、VIX、金融压力指数 | 无（可选免费密钥） | 公有领域，请求注明出处；ICE BofA 利差仅供内部使用 |
+| FRED | 3 个月国库券利率、信用利差、VIX、金融压力指数 | 无（可选免费密钥） | 大部分为公有领域，请求注明出处；ICE BofA 利差、Moody's Baa 利差和 Cboe VIX 受版权保护，仅限自己使用 |
 | 美联储、BLS、BEA、TreasuryDirect | FOMC 会议、CPI 和就业数据发布、GDP 和 PCE 数据发布、国债拍卖 | 仅 BLS 需要联系邮箱 | 官方公开数据 |
 | FINRA | 空头持仓 | 无 | 公开数据 |
 | Cboe | SKEW 指数历史 | 无 | 公开的指数历史文件 |
@@ -131,7 +142,7 @@ uv run pfr serve
 1. **Yahoo Finance 市场数据**（`marketdata.yahoo_consent`）：在设置向导、“设置 > 市场数据”中确认，或运行 `pfr init --accept-yahoo-terms`。
 2. **Google News 和 Yahoo Finance 的新闻标题订阅源**（`events.news_feeds_consent`）：默认关闭，可在设置向导或“设置 > 事件”（“使用 Google News 和 Yahoo 新闻标题订阅源”）中打开。它与 Yahoo 市场数据的确认相互独立。
 
-密钥都由你自己申请，应用不附带任何密钥。获取的数据只保存在你的电脑上，不会提交到本仓库。出处说明：汇率为 ECB 参考汇率；FRED 序列注明各自来源（ICE BofA 利差来自 ICE Data Indices）；填写 FRED 密钥后，应用会显示 “This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.”。[docs/DATA_SOURCES.md](docs/DATA_SOURCES.md)（英文）列出了每个数据源以及缺少它时应用会怎样处理。
+密钥都由你自己申请，应用不附带任何密钥。获取的数据只保存在你的电脑上，不会提交到本仓库。出处说明：风险页在换算收益率时注明汇率来源，事件页注明每个压力指标的来源（例如 ICE BofA 利差来自 ICE Data Indices）。填写 FRED 密钥后，“设置 > 事件”中的 FRED 一行会显示 “This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.”。[docs/DATA_SOURCES.md](docs/DATA_SOURCES.md)（英文）列出了每个数据源以及缺少它时应用会怎样处理。
 
 ## 局限
 
@@ -155,6 +166,7 @@ uv run pfr serve
 - [docs/METHODOLOGY.md](docs/METHODOLOGY.md)：每个数字的计算方法和局限。
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)：代码结构和约定。
 - [CONTRIBUTING.md](CONTRIBUTING.md)：开发环境和仓库规则。
+- [SECURITY.md](SECURITY.md)：如何报告安全问题。
 
 ## 许可证
 

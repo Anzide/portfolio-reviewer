@@ -35,12 +35,17 @@ Adding a page module (for example ``routes/portfolio.py``) takes these steps:
    ``macros/jobs.html`` (job progress panel). Each file's header comment lists
    its macros and their arguments.
 
-4. **Text.** Add ``web/locales/<name>.en.json`` and ``<name>.zh.json``. Every
+4. **Styles.** Put rules for the module's pages in ``web/static/<name>.css``
+   and add ``"<name>"`` to the stylesheet loop in ``templates/base.html``;
+   shared rules are in ``web/static/app.css``. The content security policy
+   allows no inline styles.
+
+5. **Text.** Add ``web/locales/<name>.en.json`` and ``<name>.zh.json``. Every
    key starts with ``<name>.``; both files must define the same keys (a test
    checks every area). Shared words (severities, data flags, buttons, units)
    are under ``common.`` already; reuse them.
 
-5. **Engine, store, language, translation.** Import from ``web.deps``:
+6. **Engine, store, language, translation.** Import from ``web.deps``:
 
    * ``EngineDep`` / ``get_engine(request)``: the engine (``.config``,
      ``.store``, ``.status()``);
@@ -55,13 +60,13 @@ Adding a page module (for example ``routes/portfolio.py``) takes these steps:
      ``csrf_token``, ``md`` (Markdown, raw HTML disabled), and the formatters
      ``num``, ``pct``, ``money``, ``date``, ``datetime``.
 
-6. **Forms.** Anything that changes state is a POST form that includes
+7. **Forms.** Anything that changes state is a POST form that includes
    ``{{ ui.csrf_field() }}``; scripts send the token in the ``X-CSRF-Token``
    header (read it from ``<meta name="csrf-token">``). The middleware refuses
    unsafe requests without it. After a successful POST, redirect with status
    303.
 
-7. **Errors.** ``raise HTTPException(404)`` renders the shell's error page in
+8. **Errors.** ``raise HTTPException(404)`` renders the shell's error page in
    the layout. Use ``ui.section_missing(name, facts.section_errors)`` when a
    facts section is ``None`` and ``ui.empty_state(...)`` when there is no
    data at all.

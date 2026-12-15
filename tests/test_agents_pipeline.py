@@ -710,7 +710,7 @@ def test_output_models_fit_the_portable_schema():
         assert _count_unions(schema) <= MAX_UNION_PARAMETERS
 
 
-# -- review fixes ----------------------------------------------------------------------
+# -- what models see, dedupe keys, malformed facts -------------------------------------
 
 
 def _money_rule() -> Finding:
@@ -811,21 +811,19 @@ def test_malformed_rule_condition_in_the_facts_does_not_fail_the_run():
     assert [c.condition_id for c in check.conditions] == ["c2"]
 
 
-# -- real-run fixes: fallback reasons, hedge cool-down, next dates, prompt rules --------
+# -- fallback reasons, hedge cool-down, next dates, prompt rules ------------------------
 
 
 def test_fallback_report_says_why_no_model_wrote_it():
     rules = [rule_finding(Severity.WATCH, "Idle cash")]
     facts = make_facts()
-    default = fallback_report(facts, rules, "en")  # the old call keeps working
+    default = fallback_report(facts, rules, "en")  # default reason: no backend
     assert "No usable LLM backend was available" in default.summary
     disabled = fallback_report(facts, rules, "en", reason="disabled")
     assert "Models were switched off for this run" in disabled.summary
     quiet = fallback_report(facts, rules, "zh", reason="nothing_new")
     assert "自上次复盘以来没有新情况" in quiet.summary and "投资逻辑" in quiet.summary
     assert "论点" not in quiet.summary
-    # older reason names still work
-    assert fallback_report(facts, rules, "en", reason="no_llm").summary == default.summary
     assert "Every agent failed" in fallback_report(facts, rules, "en", reason="all_failed").summary
     with pytest.raises(ValueError):
         fallback_report(facts, rules, "en", reason="because")

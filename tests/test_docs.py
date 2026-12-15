@@ -616,3 +616,135 @@ def test_contributing_says_default_tests_block_yfinance():
     body = _flat("CONTRIBUTING.md")
     assert "`tests/conftest.py` replaces it for every test not marked `live`" in body
     assert "`tests/conftest.py` blocks its network entry points" in _flat("docs/ARCHITECTURE.md")
+
+
+def test_methodology_corporate_row_lists_every_corporate_check():
+    from portfolio_reviewer.analytics.housekeeping import registered_checks
+
+    corporate = {s.check_id for s in registered_checks() if s.check_id.startswith("corporate.")}
+    assert corporate == {
+        "corporate.listing",
+        "corporate.pending",
+        "corporate.special_dividend",
+        "corporate.split",
+    }
+    row = next(
+        line
+        for line in _doc("docs/METHODOLOGY.md").splitlines()
+        if line.startswith("| Corporate actions |")
+    )
+    for words in ("pending action", "no longer listed or halted", "splits", "special dividend"):
+        assert words in row, words
+
+
+def test_methodology_lists_the_checks_that_depend_on_the_account_type():
+    import inspect
+
+    from portfolio_reviewer.analytics.housekeeping import options, registered_checks
+
+    specs = {s.check_id: s for s in registered_checks()}
+    listed = {
+        "cash.unsettled_trading",
+        "cash.negative_no_borrow",
+        "cash.margin_loan",
+        "options.post_expiry_margin",
+        "options.moneyness",
+        "margin.sma",
+        "margin.day_trades",
+        "dividends.payment_in_lieu",
+    }
+
+    def reads_account_type(source: str) -> bool:
+        return "account_kind(" in source or "is_ira(" in source
+
+    readers = {i for i, s in specs.items() if reads_account_type(inspect.getsource(s.func))}
+    # Two options checks read it through a helper.
+    assert reads_account_type(inspect.getsource(options._available_funds))
+    assert reads_account_type(inspect.getsource(options._simulate_post_expiry))
+    assert readers | {"options.post_expiry_margin", "options.moneyness"} == listed
+    unknown = {i for i, s in specs.items() if "account_type_unknown(" in inspect.getsource(s.func)}
+    assert unknown == {"cash.unsettled_trading", "cash.negative_no_borrow"}
+
+    section = " ".join(_section(_doc("docs/METHODOLOGY.md"), "## 8.").split())
+    account = section[section.index("**Account type.**") :].lower()
+    for check_id in listed:
+        name = specs[check_id].description["en"].lower()
+        assert name in account, check_id
+    first = account[account.index("these checks depend on the account type") :].split(";")[0]
+    for check_id in unknown:
+        assert specs[check_id].description["en"].lower() in first
+    assert '"not evaluated" while cash or margin is unknown' in account
+
+
+def test_methodology_describes_the_related_positions_table():
+    import json
+
+    from portfolio_reviewer.analytics.risk import RiskParams
+
+    assert RiskParams().related_correlation == 0.50
+    template = (ROOT / "src/portfolio_reviewer/web/templates/portfolio/risk.html").read_text(
+        "utf-8"
+    )
+    assert 't("portfolio.risk.related_groups"' in template
+    locale = json.loads(
+        (ROOT / "src/portfolio_reviewer/web/locales/portfolio.en.json").read_text("utf-8")
+    )
+    title = locale["portfolio"]["risk"]["related_groups"].split(" (")[0]
+    risk = " ".join(_section(_doc("docs/METHODOLOGY.md"), "## 3.").split())
+    assert "a correlation of 0.50" in risk
+    assert f'"{title}"' in risk
+
+
+def test_architecture_says_pages_compute_no_analytics():
+    web = " ".join(_section(_doc("docs/ARCHITECTURE.md"), "## Web").split())
+    assert "compute no analytics" in web
+    assert "never compute numbers" not in web
+
+
+def test_every_area_stylesheet_is_loaded_and_documented():
+    from portfolio_reviewer.web import routes
+
+    base = (ROOT / "src/portfolio_reviewer/web/templates/base.html").read_text("utf-8")
+    loop = re.search(r"\{% for area in \(([^)]*)\) %\}", base)
+    assert loop is not None
+    loaded = set(re.findall(r'"([a-z_]+)"', loop.group(1)))
+    static = ROOT / "src/portfolio_reviewer/web/static"
+    sheets = {p.stem for p in static.glob("*.css")} - {"app"}
+    assert loaded == sheets
+    modules = {Path(r.routes[0].endpoint.__code__.co_filename).stem for r in routes.ROUTERS}
+    assert sheets == modules
+    assert "``web/static/<name>.css``" in (routes.__doc__ or "")
+    assert "`web/static/<area>.css`" in _flat("docs/ARCHITECTURE.md")
+
+
+def test_setup_uses_the_web_labels_and_names_the_config_only_settings():
+    import json
+
+    from portfolio_reviewer.web.routes import shell
+
+    def label(dotted: str) -> str:
+        node = json.loads(
+            (ROOT / "src/portfolio_reviewer/web/locales/shell.en.json").read_text("utf-8")
+        )
+        for part in dotted.split("."):
+            node = node[part]
+        return node
+
+    body = _flat("docs/SETUP.md")
+    expiry = label("shell.settings.field.broker.ibkr_flex.token_expires").split(" (")[0]
+    assert f'"{expiry}" field' in body
+    assert f"**{label('shell.setup.ibkr.clear_block')}**" in body
+
+    config_only = {
+        "broker.ibkr_flex.file_path",
+        "broker.csv.positions_path",
+        "broker.csv.trades_path",
+    }
+    writable = {spec.path for name in shell.SECTIONS for spec in shell.writable_fields(name)}
+    assert not writable & config_only
+    assert not any(path.endswith(".command") for path in writable)
+    listed = " ".join(_section(_doc("docs/SETUP.md"), "## 4. The settings folder").split())
+    listed = listed[listed.index("can be changed in `config.toml` only") :]
+    assert "`[llm.backends.<name>]` `command`" in listed
+    for path in config_only:
+        assert f"`{path}`" in listed, path

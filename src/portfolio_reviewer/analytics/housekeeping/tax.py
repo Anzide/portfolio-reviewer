@@ -1,33 +1,33 @@
 """Tax-related housekeeping checks for a US taxable account.
 
-Rules and test cases: ``data/research/housekeeping-rules.md`` sections 1, 2, 9
-and 10 (IRS Publication 550, 26 U.S.C. 1091, 1222, 246(c), Rev. Rul. 2008-5,
-Rev. Rul. 66-7). Every result is TAX-PRO: it states the dates and amounts and
+Summary for users: docs/METHODOLOGY.md, section 8 "Account housekeeping and rule checks".
+Sources: IRS Publication 550, 26 U.S.C. 1091, 1222, 246(c), Rev. Rul. 2008-5,
+Rev. Rul. 66-7. Every result is TAX-PRO: it states the dates and amounts and
 their consequence, never which trade to make, and it lists its assumptions.
 The app normally sees one account, so every wash-sale statement is a lower
 bound: purchases in other accounts, a spouse's accounts, IRAs and DRIPs count
 too.
 
-Checks (research ids in brackets):
+Checks:
 
-* ``tax.wash_sale.triggered`` [WS-1]: a loss sale already matched by a purchase
+* ``tax.wash_sale.triggered``: a loss sale already matched by a purchase
   of the same security within 30 days. ``warning``; ``critical`` when the
   replacement is in an IRA; ``info`` when the broker reported it too.
-* ``tax.wash_sale.possible`` [WS-4]: the same, and the recent-purchase case,
+* ``tax.wash_sale.possible``: the same, and the recent-purchase case,
   for "possible" identity (option variants, user-linked ETF pairs). ``info``,
   never above ``warning``.
-* ``tax.wash_sale.window_open`` [WS-2]: a loss sale whose 30-day window is
+* ``tax.wash_sale.window_open``: a loss sale whose 30-day window is
   still open, with the first safe repurchase date. ``info``; ``warning`` with
   DRIP on or an open buy order.
-* ``tax.wash_sale.recent_purchase`` [WS-3]: open lots at a loss whose sale today
+* ``tax.wash_sale.recent_purchase``: open lots at a loss whose sale today
   would be a wash sale because of purchases in the last 30 days. ``info``.
-* ``tax.wash_sale.short_sale`` [1.2]: a loss on covering a short with another
+* ``tax.wash_sale.short_sale``: a loss on covering a short with another
   short sale of the same security within 30 days. ``info``; amount not computed.
-* ``tax.holding.long_term_soon`` [HP-1]: a lot turns long-term within N days.
+* ``tax.holding.long_term_soon``: a lot turns long-term within N days.
   ``info``; ``warning`` with an unrealized gain and 7 days or less left.
-* ``tax.holding.hedge_clock`` [HP-3]: a long put or a covered call held while
+* ``tax.holding.hedge_clock``: a long put or a covered call held while
   a lot was short-term may restart or suspend its holding period. ``info``.
-* ``tax.dividend.qualified_holding`` [HP-2]: a dividend that will likely not be
+* ``tax.dividend.qualified_holding``: a dividend that will likely not be
   qualified, or how long to hold for it to be. ``info``.
 
 Matching follows Publication 550: replacement shares are matched in the order
@@ -78,7 +78,7 @@ _MONEY_EPS = 0.005  # half a cent
 US_TAXABLE = frozenset({"us_taxable"})
 
 # Option roots of broad-based indexes. Their options are section 1256 contracts
-# and are left out of wash-sale and holding-period checks (research 1.3, 2.1).
+# and are left out of wash-sale and holding-period checks.
 # The list is from general knowledge, not from an exchange file; a security-info
 # quote type of INDEX for the underlying is also accepted.
 INDEX_OPTION_ROOTS = frozenset(
@@ -219,12 +219,12 @@ def classify_covered_call(
     """Does a short call on stock you hold suspend the stock's holding period
     (qualified-dividend count, and long-term clock for in-the-money calls)?
 
-    Research 2.2 (26 U.S.C. 246(c)(4), 1092(c)(4), 1092(f)):
+    Rules (26 U.S.C. 246(c)(4), 1092(c)(4), 1092(f)):
 
     * written 30 days or less before expiry: not a qualified covered call ->
       ``suspends``;
-    * term over 12 months: the research lists it as not qualified, but the
-      statute has a special benchmark rule for such options -> ``possible``;
+    * term over 12 months: generally not qualified, but the statute has a
+      special benchmark rule for such options -> ``possible``;
     * strike below the applicable stock price (prior close): either deep in the
       money (not qualified) or a qualified call in the money (1092(f)); both
       suspend -> ``suspends``;
@@ -269,7 +269,7 @@ def _is_index_option(inst: Instrument, ctx: HousekeepingContext) -> bool:
 
 def wash_eligible(inst: Instrument, ctx: HousekeepingContext) -> bool:
     """Stock, funds, bonds and equity options. Futures, currencies, crypto held
-    directly and broad-based index options are left out (research 1.3)."""
+    directly and broad-based index options are left out."""
     return inst.asset_class in _WASH_CLASSES and not _is_index_option(inst, ctx)
 
 
@@ -1303,7 +1303,7 @@ MESSAGES: dict[str, Text] = {
     "list.sep": {"en": "; ", "zh": "；"},
     "in_account": {"en": " in account {account}", "zh": "（账户 {account}）"},
     "in_ira": {"en": " in your IRA (account {account})", "zh": "（IRA 账户 {account}）"},
-    # -- WS-1 --------------------------------------------------------------------
+    # -- tax.wash_sale.triggered -------------------------------------------------
     "ws1.title": {
         "en": "Wash sale: {disallowed} of the {label} loss on {date} is disallowed",
         "zh": "Wash sale：{date} 卖出 {label} 的亏损中有 {disallowed} 不能抵扣",
@@ -1335,7 +1335,7 @@ MESSAGES: dict[str, Text] = {
         "zh": "30 天窗口到 {end} 才结束；在此之前再买入，剩余亏损中会有更多不能抵扣。",
     },
     "ws.item": {"en": "{what} on {date}{where}", "zh": "{date} 的 {what}{where}"},
-    # -- WS-4 --------------------------------------------------------------------
+    # -- tax.wash_sale.possible --------------------------------------------------
     "ws4.title": {
         "en": "Possible wash sale: {label} loss on {date} and a purchase of {others}",
         "zh": "可能的 wash sale：{date} 的 {label} 亏损与买入 {others}",
@@ -1360,7 +1360,7 @@ MESSAGES: dict[str, Text] = {
         "IRS 没有作出裁定。如果被视为相同，今天亏损卖出 {label} 的批次，最多会有 {amount} "
         "的亏损被递延。",
     },
-    # -- WS-2 --------------------------------------------------------------------
+    # -- tax.wash_sale.window_open -----------------------------------------------
     "ws2.title": {
         "en": "{label} sold at a loss on {date}: buying it back before {safe} would be a wash sale",
         "zh": "{date} 亏损卖出 {label}：{safe} 之前买回会构成 wash sale",
@@ -1392,7 +1392,7 @@ MESSAGES: dict[str, Text] = {
         "en": "There is an open buy order for {label}.",
         "zh": "{label} 有未成交的买入订单。",
     },
-    # -- WS-3 --------------------------------------------------------------------
+    # -- tax.wash_sale.recent_purchase -------------------------------------------
     "ws3.title": {
         "en": "Selling {label} at a loss now would be a wash sale",
         "zh": "现在亏损卖出 {label} 会构成 wash sale",
@@ -1423,7 +1423,7 @@ MESSAGES: dict[str, Text] = {
         "Wash sale 规则同样适用于卖空，时间规则另有规定（Publication 550“Short sales”）。"
         "本应用不计算不能抵扣的金额。",
     },
-    # -- HP-1 --------------------------------------------------------------------
+    # -- tax.holding.long_term_soon ----------------------------------------------
     "hp1.title": {
         "en": "{label} lot becomes long-term on {lt} ({days} days)",
         "zh": "{label} 批次将于 {lt} 转为长期持有（还有 {days} 天）",
@@ -1452,7 +1452,7 @@ MESSAGES: dict[str, Text] = {
         "zh": "该批次部分股份是 wash sale 的替代股份，被卖出的股份在交易记录开始前买入，"
         "因此这部分的持有期比显示的更长。",
     },
-    # -- HP-3 --------------------------------------------------------------------
+    # -- tax.holding.hedge_clock -------------------------------------------------
     "hp3.title": {
         "en": "Options on {label} may change the holding period of {n} lot(s)",
         "zh": "{label} 的期权可能改变 {n} 个批次的持有期",
@@ -1494,7 +1494,7 @@ MESSAGES: dict[str, Text] = {
     "hp3.before_history": {"en": "before the trade history", "zh": "交易记录之前"},
     "hp3.open": {"en": "now (still open)", "zh": "现在，仍未平仓"},
     "hp3.lot": {"en": "{date} ({what})", "zh": "{date}（{what}）"},
-    # -- HP-2 --------------------------------------------------------------------
+    # -- tax.dividend.qualified_holding ------------------------------------------
     "hp2.closed_title": {
         "en": "{label} dividend going ex on {ex} will likely not be qualified",
         "zh": "{ex} 除息的 {label} 股息可能不属于合格股息",
@@ -1732,7 +1732,6 @@ def _sale_facts(sale: LossSale) -> dict[str, object]:
 @register_check(
     CHECK_TRIGGERED,
     family=CheckFamily.TAX,
-    research_ids=("WS-1",),
     tax_profiles=US_TAXABLE,
     description=_WASH_DESCRIPTIONS[CHECK_TRIGGERED],
 )
@@ -1853,7 +1852,6 @@ def _loss_unknown(
 @register_check(
     CHECK_POSSIBLE,
     family=CheckFamily.TAX,
-    research_ids=("WS-4",),
     tax_profiles=US_TAXABLE,
     description=_WASH_DESCRIPTIONS[CHECK_POSSIBLE],
 )
@@ -1925,7 +1923,6 @@ def _display_key(ctx: HousekeepingContext, key: str, ledger: _Ledger) -> str:
 @register_check(
     CHECK_WINDOW,
     family=CheckFamily.TAX,
-    research_ids=("WS-2",),
     tax_profiles=US_TAXABLE,
     description=_WASH_DESCRIPTIONS[CHECK_WINDOW],
 )
@@ -2013,7 +2010,6 @@ def check_wash_sale_window_open(ctx: HousekeepingContext) -> Iterator[CheckOutpu
 @register_check(
     CHECK_RECENT,
     family=CheckFamily.TAX,
-    research_ids=("WS-3",),
     tax_profiles=US_TAXABLE,
     description=_WASH_DESCRIPTIONS[CHECK_RECENT],
 )
@@ -2073,7 +2069,8 @@ def _finite(*values: float | None) -> bool:
 
 
 def _recent_purchase_results(ctx: HousekeepingContext, *, possible: bool) -> Iterator[CheckOutput]:
-    """WS-3 (``possible=False``) and its WS-4 variant (``possible=True``)."""
+    """``tax.wash_sale.recent_purchase`` (``possible=False``) and its
+    ``tax.wash_sale.possible`` variant (``possible=True``)."""
     check_id = CHECK_POSSIBLE if possible else CHECK_RECENT
     state = _wash_state(ctx)
     ledger = _ledger(ctx)
@@ -2224,7 +2221,6 @@ def _recent_purchase_results(ctx: HousekeepingContext, *, possible: bool) -> Ite
 @register_check(
     CHECK_SHORT,
     family=CheckFamily.TAX,
-    research_ids=("WS-1",),
     tax_profiles=US_TAXABLE,
     description=_WASH_DESCRIPTIONS[CHECK_SHORT],
 )
@@ -2365,14 +2361,14 @@ def _clock_affected_lots(ctx: HousekeepingContext) -> dict[tuple[str, date], lis
 @register_check(
     CHECK_LONG_TERM,
     family=CheckFamily.TAX,
-    research_ids=("HP-1",),
     tax_profiles=US_TAXABLE,
     params={"window_days": 30, "warning_days": 7},
     description={"en": "Lot about to turn long-term", "zh": "即将转为长期持有的批次"},
 )
 def check_long_term_soon(ctx: HousekeepingContext) -> Iterator[CheckOutput]:
-    """HP-1. Params: ``window_days`` (default 30) how far ahead to look;
-    ``warning_days`` (default 7) when a lot with a gain becomes a warning."""
+    """``tax.holding.long_term_soon``. Params: ``window_days`` (default 30) how
+    far ahead to look; ``warning_days`` (default 7) when a lot with a gain
+    becomes a warning."""
     window = int(ctx.param(CHECK_LONG_TERM, "window_days"))
     warn_days = int(ctx.param(CHECK_LONG_TERM, "warning_days"))
     missing_lots = [
@@ -2490,7 +2486,6 @@ def _acq_units(ctx: HousekeepingContext, key: str, day: date) -> float:
 @register_check(
     CHECK_HEDGE,
     family=CheckFamily.TAX,
-    research_ids=("HP-3",),
     tax_profiles=US_TAXABLE,
     description={
         "en": "Option on a short-term lot changes its tax clock",
@@ -2589,15 +2584,14 @@ def _suspensions(hedges: Iterable[Hedge], *, include_possible: bool) -> list[Int
 @register_check(
     CHECK_QUALIFIED,
     family=CheckFamily.TAX,
-    research_ids=("HP-2",),
     tax_profiles=US_TAXABLE,
     params={"lookback_days": 90},
     description={"en": "Qualified-dividend holding period", "zh": "合格股息持有期"},
 )
 def check_qualified_dividend(ctx: HousekeepingContext) -> Iterator[CheckOutput]:
-    """HP-2. Param ``lookback_days`` (default 90): how far back an ex-date may
-    be for sold lots to be reported. Open lots are reported while the ex-date
-    is in the last 60 days."""
+    """``tax.dividend.qualified_holding``. Param ``lookback_days`` (default 90):
+    how far back an ex-date may be for sold lots to be reported. Open lots are
+    reported while the ex-date is in the last 60 days."""
     lookback = int(ctx.param(CHECK_QUALIFIED, "lookback_days"))
     dividends = [
         d

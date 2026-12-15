@@ -228,8 +228,8 @@ def test_newey_west_lag_rule():
     assert newey_west_lags(0) == 0
 
 
-def test_newey_west_matches_research_fixture_j():
-    # analytics-method.md 8.J and gap 2: statsmodels HAC(maxlags=5, use_correction=True).
+def test_newey_west_matches_statsmodels_hac():
+    # Reference: statsmodels HAC(maxlags=5, use_correction=True).
     rng = np.random.default_rng(0)
     x = rng.standard_normal(500)
     y = 0.5 * x + rng.standard_normal(500) * (1 + abs(x))
@@ -261,7 +261,7 @@ def test_newey_west_two_regressors_match_statsmodels():
     assert fit4.standard_errors == pytest.approx([0.023815064757, 0.045008828532], abs=1e-10)
 
 
-def test_ols_toy_regression_research_8d():
+def test_ols_toy_regression():
     x = np.array([-2.0, -1.0, 0.0, 1.0, 2.0])
     y = np.array([-3.1, -1.9, 0.2, 2.1, 2.7])
     fit = ols_newey_west(y, x, lags=0)
@@ -272,7 +272,7 @@ def test_ols_toy_regression_research_8d():
 
 
 def test_ols_exact_fit_has_no_t_stats_and_r2_one():
-    # Research section 7: regressing SPY on a design that includes SPY gives
+    # Regressing SPY on a design that includes SPY gives
     # beta 1 and R^2 1; residual-free data must not produce exploding t-stats.
     f = _factor_frame(200)
     x = f[["SPY", "IEF", "GLD"]].to_numpy()
@@ -521,7 +521,7 @@ def test_bad_inputs_raise():
 # Factor covariance and conditional moves
 
 
-def test_conditional_moves_research_case_e():
+def test_conditional_moves():
     # sigma_SPY 0.16, sigma_IEF 0.07, rho -0.3 -> Cov -0.00336; SPY -20% => IEF +2.625%.
     cov = FactorCovariance.from_matrix(
         ["SPY", "IEF"], [[0.0256, -0.00336], [-0.00336, 0.0049]], AS_OF
@@ -606,7 +606,7 @@ def test_factor_covariance_without_history_is_empty_not_an_error():
 
 
 # ---------------------------------------------------------------------------
-# Review fixes
+# Edge cases: held factor ETFs, labels, SIC mapping, stale data, FX
 
 
 def test_held_sector_etf_is_listed_among_the_factors():

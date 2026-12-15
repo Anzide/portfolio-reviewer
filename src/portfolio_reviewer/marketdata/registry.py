@@ -69,7 +69,8 @@ CAPABILITIES: dict[str, str] = {
     "rates": "get_series",
 }
 
-# Resulting default order (research section 1), keyed providers only with a key:
+# Resulting default order (docs/DATA_SOURCES.md, "Market data"), keyed providers
+# only with a key:
 #   prices, actions: tiingo (10) -> yahoo
 #   classification:  yahoo -> finnhub (60) -> sec SIC / N-PORT (80)
 #   holdings:        alphavantage (10) -> spdr, vaneck daily files (20)

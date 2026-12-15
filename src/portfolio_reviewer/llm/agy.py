@@ -1,8 +1,7 @@
 """Google Antigravity CLI backend (``agy``) on the user's own Antigravity login.
 
-Command line, output shape and error shapes are the ones verified live in
-research ``llm-backends.md`` section 4 (agy 1.5.29-1.5.30) and re-checked on
-2026-12-12 while this module was written:
+Command line, output shape and error shapes are the ones verified live with
+agy 1.5.29-1.5.30 (last checked 2026-12-12):
 
 * Web search cannot be denied by a permission rule (``search_web`` is not a
   permission resource). The only verified way to remove it is a custom agent
@@ -716,7 +715,7 @@ def _classify_error(stream: _Stream, result: CLIResult) -> Exception:
     if status == "PERMISSION_DENIED" or re.search(r"\b403\b", every):
         return BackendNotAuthenticated(f"agy: access denied ({detail})")
     if result.returncode == 1 and _UNKNOWN_MODEL.search(lower):
-        # Research 4.5: exit 1 for an unknown model or agent (wording not verified
+        # Exit 1 for an unknown model or agent (wording not verified
         # live); model and API failures during the turn exit 3 and fail over.
         return BackendMisconfigured(f"agy: unknown model or agent ({detail})")
     if result.returncode == 1 and _SCHEMA_REJECTED.search(lower):
@@ -754,8 +753,8 @@ def parse_result(
     raw_text = raw if isinstance(raw, str) else ""
     data = payload.get("structured_output")
     if not isinstance(data, dict):
-        # SUCCESS without structured_output: the finish tool was never called
-        # (research 4.3). The text answer is not trusted even if it looks like JSON.
+        # SUCCESS without structured_output: the finish tool was never called.
+        # The text answer is not trusted even if it looks like JSON.
         raise InvalidOutput(
             "agy returned no structured_output",
             raw_text=raw_text,

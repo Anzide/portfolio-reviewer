@@ -4,7 +4,7 @@
 returns ``observation_date,DGS3MO`` then one ``YYYY-MM-DD,value`` row per
 date. Missing values are empty fields (older files used ``.``).
 
-Two quirks found in research:
+Two quirks seen in live requests:
 
 * **User-Agent.** fredgraph hangs (HTTP/2 stream reset or a read timeout) for a
   browser-like or custom User-Agent such as ``portfolio-reviewer`` or

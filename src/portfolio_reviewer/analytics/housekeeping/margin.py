@@ -1,34 +1,33 @@
 """Margin and liquidity housekeeping checks.
 
-Rules and test cases: ``data/research/housekeeping-rules.md`` sections 5 and 9.
+Summary for users: docs/METHODOLOGY.md, section 8 "Account housekeeping and rule checks".
 
-IBKR's Flex reports carry no margin values at all (research 5.1, corrected
-after cross-check): excess liquidity, maintenance margin, SMA, look-ahead and
-post-expiration values come only from TWS / Client Portal; CSV imports carry
-none either. The not-evaluated text names the statement's source.
-These checks read them from ``AccountSummary`` and ``HousekeepingExtras.margin``
-and never estimate one that is missing: the check is then recorded as not
-evaluated, with the reason.
+IBKR's Flex reports carry no margin values at all: excess liquidity,
+maintenance margin, SMA, look-ahead and post-expiration values come only from
+TWS / Client Portal; CSV imports carry none either. The not-evaluated text
+names the statement's source. These checks read them from ``AccountSummary``
+and ``HousekeepingExtras.margin`` and never estimate one that is missing: the
+check is then recorded as not evaluated, with the reason.
 
-Checks (research ids in brackets):
+Checks:
 
-* ``margin.cushion`` [MG-1, MG-1b]: excess liquidity as a share of net
+* ``margin.cushion``: excess liquidity as a share of net
   liquidation (IBKR's ``Cushion``), plus the uniform drop in long stock that
   would bring excess liquidity to zero. Cushion bands: ``info`` below
   ``info_below`` (30%), ``warning`` below ``ReviewConfig.margin_cushion_warning``,
   ``critical`` below ``ReviewConfig.margin_cushion_critical`` or when excess
   liquidity is zero or less. Price-shock bands: ``warning`` below 20%,
   ``critical`` below 10%. All bounds are strict ``<``.
-* ``margin.leverage`` [MG-2]: gross position value / net liquidation;
+* ``margin.leverage``: gross position value / net liquidation;
   ``info`` above 1.2, ``warning`` above 1.5, ``critical`` above 2.0. Gross
   position value is the broker's figure, else the sum of absolute position
   values of the same statement (the same definition, not an estimate).
-* ``margin.sma`` [MG-3]: negative SMA. ``warning``; ``critical`` when the value
+* ``margin.sma``: negative SMA. ``warning``; ``critical`` when the value
   was observed within an hour of IBKR's end-of-day check (15:50 ET) or later
   in the session.
-* ``margin.look_ahead`` [MG-4]: negative look-ahead excess liquidity.
-  ``warning``. (The post-expiry half of MG-4 is ``options.post_expiry_margin``.)
-* ``margin.day_trades`` [MG-5]: the broker's day-trade count when it supplies
+* ``margin.look_ahead``: negative look-ahead excess liquidity.
+  ``warning``. (The post-expiry test is ``options.post_expiry_margin``.)
+* ``margin.day_trades``: the broker's day-trade count when it supplies
   one other than -1 (unlimited). ``info``. Accounts carried by IBKR entities
   outside the US and UK are not subject to the rule and are skipped.
 """
@@ -62,7 +61,7 @@ MARKET_CLOSE = time(16, 0)
 _EPS = 1e-9
 
 # IBKR entities whose accounts are subject to the FINRA pattern-day-trader rule
-# (IBKR FAQ, research 5.5): IB LLC and IB UK. Matched on the letters of Flex
+# (IBKR FAQ): IB LLC and IB UK. Matched on the letters of Flex
 # ``AccountInformation.ibEntity``, upper case, e.g. "IBLLC-US" -> "IBLLCUS".
 _PDT_ENTITY_PREFIXES = ("IBLLC", "IBUK")
 
@@ -113,13 +112,12 @@ def _source_note(ctx: HousekeepingContext) -> list[str]:
     return [ctx.tr(MESSAGES["a.observed"], when=when, source=m.source or "?")]
 
 
-# -- MG-1 cushion -----------------------------------------------------------------
+# -- margin.cushion: cushion ------------------------------------------------------
 
 
 @register_check(
     CHECK_CUSHION,
     family=CheckFamily.MARGIN,
-    research_ids=("MG-1", "MG-1b"),
     params={
         "info_below": 0.30,
         "shock_warning_below": 0.20,
@@ -216,13 +214,12 @@ def check_cushion(ctx: HousekeepingContext) -> Iterator[CheckOutput]:
     )
 
 
-# -- MG-2 leverage ----------------------------------------------------------------
+# -- margin.leverage: leverage ----------------------------------------------------
 
 
 @register_check(
     CHECK_LEVERAGE,
     family=CheckFamily.MARGIN,
-    research_ids=("MG-2",),
     params={"info_above": 1.2, "warning_above": 1.5, "critical_above": 2.0},
     description={"en": "Leverage", "zh": "杠杆"},
 )
@@ -272,13 +269,12 @@ def check_leverage(ctx: HousekeepingContext) -> Iterator[CheckOutput]:
     )
 
 
-# -- MG-3 SMA ---------------------------------------------------------------------
+# -- margin.sma: SMA --------------------------------------------------------------
 
 
 @register_check(
     CHECK_SMA,
     family=CheckFamily.MARGIN,
-    research_ids=("MG-3",),
     params={"critical_window_minutes": 60},
     description={"en": "Negative SMA", "zh": "SMA 为负"},
 )
@@ -328,13 +324,12 @@ def check_sma(ctx: HousekeepingContext) -> Iterator[CheckOutput]:
     )
 
 
-# -- MG-4 look-ahead --------------------------------------------------------------
+# -- margin.look_ahead: look-ahead ------------------------------------------------
 
 
 @register_check(
     CHECK_LOOK_AHEAD,
     family=CheckFamily.MARGIN,
-    research_ids=("MG-4",),
     description={"en": "Look-ahead margin deficit", "zh": "下一次保证金调整后的缺口"},
 )
 def check_look_ahead(ctx: HousekeepingContext) -> Iterator[CheckOutput]:
@@ -361,7 +356,7 @@ def check_look_ahead(ctx: HousekeepingContext) -> Iterator[CheckOutput]:
     )
 
 
-# -- MG-5 day trades --------------------------------------------------------------
+# -- margin.day_trades: day trades ------------------------------------------------
 
 
 def pdt_entity(entity: str | None) -> bool | None:
@@ -377,7 +372,6 @@ def pdt_entity(entity: str | None) -> bool | None:
 @register_check(
     CHECK_DAY_TRADES,
     family=CheckFamily.MARGIN,
-    research_ids=("MG-5",),
     description={"en": "Day-trading status", "zh": "日内交易状态"},
 )
 def check_day_trades(ctx: HousekeepingContext) -> Iterator[CheckOutput]:

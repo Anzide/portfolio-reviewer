@@ -1,24 +1,24 @@
 """Cash housekeeping checks: idle cash, borrowing, negative cash and trading on
 unsettled proceeds in a cash account.
 
-Rules and test cases: ``data/research/housekeeping-rules.md`` sections 6 and 9.
+Summary for users: docs/METHODOLOGY.md, section 8 "Account housekeeping and rule checks".
 
-Checks (research ids in brackets):
+Checks:
 
-* ``cash.idle`` [CA-1]: cash above the target share plus a margin
+* ``cash.idle``: cash above the target share plus a margin
   (``target_share`` 5% + ``ReviewConfig.idle_cash_watch`` 10 points). ``info``.
   At IBKR the first USD 10,000 of cash earns no interest and the rate is scaled
   by NAV / 100,000 below that NAV; the text says so for IBKR USD accounts.
-* ``cash.borrow_with_cash_like`` [CA-2]: negative cash while holding T-bill or
+* ``cash.borrow_with_cash_like``: negative cash while holding T-bill or
   money-market funds. ``warning``.
-* ``cash.margin_loan`` [CA-3]: a margin loan; ``info``, ``warning`` above 20%
-  of net liquidation. Skipped for accounts that cannot borrow (CA-5 covers
-  them).
-* ``cash.unsettled_trading`` [CA-4]: in a cash-type account (IRA Cash included,
+* ``cash.margin_loan``: a margin loan; ``info``, ``warning`` above 20%
+  of net liquidation. Skipped for accounts that cannot borrow
+  (``cash.negative_no_borrow`` covers them).
+* ``cash.unsettled_trading``: in a cash-type account (IRA Cash included,
   IRA Margin not), a purchase made while a sale's proceeds were unsettled,
   followed by a sale of the new position before those proceeds settled.
   ``warning`` (Reg T 12 CFR 220.8(c) 90-day freeze risk).
-* ``cash.negative_no_borrow`` [CA-5]: negative cash in a cash account or an
+* ``cash.negative_no_borrow``: negative cash in a cash account or an
   IRA. ``critical``.
 
 Cash is ``AccountSummary.cash`` (base currency, trade-date). Interest estimates
@@ -103,13 +103,12 @@ def _loan_sentence(ctx: HousekeepingContext, loan: float) -> tuple[str, float | 
     return ctx.tr(MESSAGES["rate.loan"], month=money(month, base), rate=fmt_pct(rate, 2)), month
 
 
-# -- CA-1 idle cash -----------------------------------------------------------
+# -- cash.idle: idle cash -----------------------------------------------------
 
 
 @register_check(
     CHECK_IDLE,
     family=CheckFamily.CASH,
-    research_ids=("CA-1",),
     params={"target_share": 0.05},
     description={"en": "Idle cash", "zh": "闲置现金"},
 )
@@ -181,13 +180,12 @@ def check_idle(ctx: HousekeepingContext) -> Iterator[CheckOutput]:
     )
 
 
-# -- CA-2 borrowing while holding cash-like assets ------------------------------
+# -- cash.borrow_with_cash_like: borrowing while holding cash-like assets -------
 
 
 @register_check(
     CHECK_BORROW_CASH_LIKE,
     family=CheckFamily.CASH,
-    research_ids=("CA-2",),
     description={
         "en": "Borrowing while holding cash-like assets",
         "zh": "持有类现金资产的同时借款",
@@ -234,13 +232,12 @@ def check_borrow_with_cash_like(ctx: HousekeepingContext) -> Iterator[CheckOutpu
     )
 
 
-# -- CA-3 margin loan -----------------------------------------------------------
+# -- cash.margin_loan: margin loan ----------------------------------------------
 
 
 @register_check(
     CHECK_LOAN,
     family=CheckFamily.CASH,
-    research_ids=("CA-3",),
     params={"warning_share": 0.20},
     description={"en": "Margin loan", "zh": "保证金借款"},
 )
@@ -289,7 +286,7 @@ def check_margin_loan(ctx: HousekeepingContext) -> Iterator[CheckOutput]:
     )
 
 
-# -- CA-4 trading on unsettled proceeds -----------------------------------------
+# -- cash.unsettled_trading: trading on unsettled proceeds ----------------------
 
 
 def _settle_date(ctx: HousekeepingContext, t: Trade) -> date:
@@ -300,7 +297,6 @@ def _settle_date(ctx: HousekeepingContext, t: Trade) -> date:
 @register_check(
     CHECK_UNSETTLED,
     family=CheckFamily.CASH,
-    research_ids=("CA-4",),
     params={"lookback_days": 30},
     description={
         "en": "Trading on unsettled cash in a cash account",
@@ -400,13 +396,12 @@ def check_unsettled_trading(ctx: HousekeepingContext) -> Iterator[CheckOutput]:
             )
 
 
-# -- CA-5 negative cash without borrowing ---------------------------------------
+# -- cash.negative_no_borrow: negative cash without borrowing -------------------
 
 
 @register_check(
     CHECK_NEGATIVE,
     family=CheckFamily.CASH,
-    research_ids=("CA-5",),
     description={
         "en": "Negative cash in an IRA or cash account",
         "zh": "IRA 或现金账户出现负现金",

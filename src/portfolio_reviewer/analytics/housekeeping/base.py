@@ -21,7 +21,6 @@ by ``load_builtin_checks``) and register it::
     @register_check(
         "cash.idle",
         family=CheckFamily.CASH,
-        research_ids=("CA-1",),
         params={"margin_over_target": 0.10},
         description={"en": "Idle cash share", "zh": "闲置现金占比"},
     )
@@ -303,7 +302,7 @@ class HousekeepingReport(Model):
 
 
 class Relation(StrEnum):
-    """Wash-sale identity between two securities (research 1.3)."""
+    """Wash-sale identity between two securities."""
 
     SAME = "same"  # settled: substantially identical
     POSSIBLE = "possible"  # unsettled: may be treated as substantially identical
@@ -672,7 +671,6 @@ class CheckSpec:
     check_id: str
     family: CheckFamily
     func: CheckFn
-    research_ids: tuple[str, ...] = ()  # ids in data/research/housekeeping-rules.md
     # Tax profiles the check runs for; None = every profile.
     tax_profiles: frozenset[str] | None = None
     params: Mapping[str, float] = field(default_factory=dict)  # documented defaults
@@ -686,7 +684,6 @@ def register_check(
     check_id: str,
     *,
     family: CheckFamily,
-    research_ids: tuple[str, ...] = (),
     tax_profiles: Iterable[str] | None = None,
     params: Mapping[str, float] | None = None,
     description: Text | None = None,
@@ -708,7 +705,6 @@ def register_check(
             check_id=check_id,
             family=family,
             func=func,
-            research_ids=tuple(research_ids),
             tax_profiles=profiles,
             params=dict(params or {}),
             description=dict(description or {"en": check_id}),

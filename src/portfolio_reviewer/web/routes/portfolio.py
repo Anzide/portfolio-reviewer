@@ -245,7 +245,8 @@ def no_price_source(config: Config) -> bool:
 # -- review ----------------------------------------------------------------------------
 
 # The sentences the pipeline appends to a summary it wrote itself (one per
-# reason: no backend, every agent failed, a quiet daily check, editor failure).
+# reason: no backend, models turned off, a quiet daily check, every agent
+# failed, editor failure).
 _CODE_REASON_KEYS: tuple[str, ...] = tuple(k for k in PIPELINE_MESSAGES if k.startswith("reason."))
 
 

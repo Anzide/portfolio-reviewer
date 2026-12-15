@@ -1,7 +1,6 @@
 """Shared subprocess runner for the CLI backends (Claude Code, Codex, agy).
 
-Rules every CLI call follows (research ``llm-backends.md`` sections 2-4, 7 and
-"Gaps found in cross-check"):
+Rules every CLI call follows:
 
 * an argument list, never a shell;
 * the prompt goes on stdin where the CLI supports it, so it has no argv size

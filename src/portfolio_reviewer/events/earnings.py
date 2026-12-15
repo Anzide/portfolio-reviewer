@@ -25,8 +25,8 @@ or of calendar quarters when the cycle is unknown (``"calendar_assumed"``, which
 the payload says so the merge step and the UI can treat it as weak).
 
 Surprises are stored per provider in ``payload["surprises"][provider]`` and are
-never compared across providers: the research found Nasdaq at -27.9% and Yahoo
-at -10.5% for the same GOOG quarter because their EPS bases differ.
+never compared across providers: Nasdaq once showed -27.9% and Yahoo -10.5%
+for the same GOOG quarter because their EPS bases differ.
 ``surprise_frac`` is a fraction (-0.1053 = -10.53%).
 
 Severity rule table (fixed, not model-generated):

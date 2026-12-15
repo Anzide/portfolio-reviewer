@@ -1,6 +1,6 @@
 """Keyed providers (Tiingo, Alpha Vantage, Finnhub) against synthetic responses,
 and the default registry order. Fixtures are made up, shaped like the
-responses described in data/research/market-data.md section 3.8."""
+providers' real responses."""
 
 import json
 import math
@@ -366,7 +366,7 @@ def test_registry_default_order_and_key_gating():
     assert enabled["finnhub"] is False  # a blank key is no key
 
 
-# -- review fixes --------------------------------------------------------------------------
+# -- secrets and request paths -------------------------------------------------------------
 
 
 def test_key_echoed_in_a_provider_message_is_redacted():

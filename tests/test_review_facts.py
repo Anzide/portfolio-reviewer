@@ -44,6 +44,7 @@ from portfolio_reviewer.review.facts import (
     portfolio_facts,
     position_changes,
     price_plan,
+    risk_params,
 )
 from portfolio_reviewer.review.models import ChangeKind
 from portfolio_reviewer.store.db import Store
@@ -273,7 +274,7 @@ def test_every_known_account_number_is_scrubbed():
     assert facts.portfolio.account_label == "Account 2"  # U7777777 sorts first
 
 
-# -- defects found in end-to-end runs --------------------------------------------------
+# -- price and holdings plans, next dates, account notes, sessions ---------------------
 
 
 class _RecordingProvider(FakeProvider):
@@ -721,3 +722,12 @@ def test_zero_or_negative_net_liquidation_is_explained(lang):
     assert facts.housekeeping is not None and "housekeeping" not in facts.section_errors
     word = "net liquidation" if lang == "en" else "净清算价值"
     assert word in note and word in expected
+
+
+def test_related_threshold_never_exceeds_the_cluster_threshold():
+    # compute_risk refuses related_correlation > cluster_correlation, and the
+    # Settings page accepts any cluster threshold from 0 to 1.
+    default = risk_params(Config(), "SPY")
+    assert (default.cluster_correlation, default.related_correlation) == (0.70, 0.50)
+    low = risk_params(Config(review={"cluster_correlation": 0.3}), "SPY")
+    assert (low.cluster_correlation, low.related_correlation) == (0.3, 0.3)

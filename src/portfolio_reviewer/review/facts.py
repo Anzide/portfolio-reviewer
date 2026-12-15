@@ -760,6 +760,18 @@ def _join(symbols: Iterable[str]) -> str:
     return ", ".join(sorted(symbols))
 
 
+def risk_params(config: Config, benchmark: str) -> RiskParams:
+    """The risk settings of a review. The looser "related" grouping never asks
+    for more correlation than the cluster threshold set in ``config.review``."""
+    cluster = config.review.cluster_correlation
+    related = RiskParams.model_fields["related_correlation"].default
+    return RiskParams(
+        benchmark=benchmark,
+        cluster_correlation=cluster,
+        related_correlation=min(related, cluster),
+    )
+
+
 def _weights_from_exposure(report: ExposureReport) -> dict[str, float]:
     out: dict[str, float] = {}
     for p in report.positions:
@@ -1122,7 +1134,7 @@ def build_facts(
             returns[cols],
             returns[benchmark],
             as_of,
-            RiskParams(benchmark=benchmark, cluster_correlation=config.review.cluster_correlation),
+            risk_params(config, benchmark),
             proxies=proxies,
             cash_like=cash_like,
             currencies={c: currencies[c] for c in cols if c in currencies},

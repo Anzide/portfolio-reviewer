@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import stat
 import tomllib
 from datetime import date
@@ -31,6 +32,29 @@ from .models import Model
 log = logging.getLogger(__name__)
 
 ENV_HOME = "PFR_HOME"
+
+# Shape check for the contact email, applied where a user types it (CLI and web forms).
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+# Domains reserved for documentation and tests (RFC 2606, RFC 6761). The
+# contact email is sent to sec.gov and bls.gov, so an address there is refused.
+PLACEHOLDER_EMAIL_DOMAINS = (
+    "example.com",
+    "example.net",
+    "example.org",
+    "example",
+    "test",
+    "invalid",
+    "localhost",
+)
+
+
+def is_placeholder_email(address: str) -> bool:
+    """True for an address at a domain reserved for documentation and tests
+    (``PLACEHOLDER_EMAIL_DOMAINS`` or a subdomain of one)."""
+    domain = address.rpartition("@")[2].strip().lower().rstrip(".")
+    return any(domain == d or domain.endswith(f".{d}") for d in PLACEHOLDER_EMAIL_DOMAINS)
+
+
 # environment variable -> dotted path in the config
 ENV_OVERRIDES: dict[str, str] = {
     "PFR_IBKR_FLEX_TOKEN": "broker.ibkr_flex.token",
@@ -101,9 +125,10 @@ class BrokerConfig(Model):
 
 
 class MarketDataConfig(Model):
-    # Yahoo Finance has no official API and its terms restrict automated access.
-    # It is the only free source for several data kinds, so it is used only after
-    # the user has acknowledged that once (setup page or ``pfr init``).
+    # Yahoo Finance has no official API and its terms forbid automated collection
+    # without permission. It is the only free source for several data kinds, so it
+    # is used only after the user has acknowledged that once (setup page or
+    # ``pfr init --accept-yahoo-terms``).
     yahoo_consent: bool = False
     # Optional user-supplied keys: "tiingo", "alphavantage", "finnhub", "fred", "openfigi".
     api_keys: dict[str, str] = Field(default_factory=dict)
@@ -116,9 +141,9 @@ class MarketDataConfig(Model):
 
 
 class EventsConfig(Model):
-    # Google News and Yahoo Finance headline feeds: their terms restrict automated
-    # access, so they stay off until the user switches them on. This is separate
-    # from the Yahoo market-data acknowledgement.
+    # Google News and Yahoo Finance headline feeds: their terms and robots.txt do
+    # not permit automated reading, so they stay off until the user switches them
+    # on. This is separate from the Yahoo market-data acknowledgement.
     news_feeds_consent: bool = False
 
 

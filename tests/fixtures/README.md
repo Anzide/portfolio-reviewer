@@ -9,7 +9,9 @@ Rules for new fixtures:
 
 - Keep them small and invent every value. Real tickers and public identifiers
   (ISIN, CUSIP, FIGI) are fine; real quantities, prices, quotes, filings text or
-  API responses are not.
+  API responses are not. Do not reuse a number of your own account, not even
+  one share count: with `data/dev/positions.csv` present, the hygiene test
+  looks for them (see CONTRIBUTING).
 - Account numbers are placeholders such as `U0000000`; names, addresses and
   e-mail addresses use `example.com`-style values.
 - List the new file below. `tests/test_repo_hygiene.py` fails for a fixture that
